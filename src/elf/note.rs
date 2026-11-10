@@ -1,20 +1,16 @@
-//! ELF notes: `Elf_Nhdr` followed by a 4-byte-aligned name and descriptor.
-
 use super::codec::{align_up, slice, Ctx, Writer};
 use crate::error::Result;
 
 pub struct Note<'a> {
-    /// Offset of the note header within the buffer it was parsed from.
     pub offset: u64,
-    /// Total size, including padding.
     pub size: u64,
     pub name: &'a [u8],
     pub n_type: u32,
     pub desc: &'a [u8],
 }
 
-/// Parse the notes in `data[start..start + len]`. Parsing stops at the first
-/// malformed note, so a damaged note section never makes patchelf fail.
+/// Parsing stops at the first malformed note, so a damaged note section
+/// never makes patchelf fail.
 pub fn parse(ctx: Ctx, data: &[u8], start: u64, len: u64, align: u64) -> Vec<Note<'_>> {
     let align = if align == 8 { 8 } else { 4 };
     let end = start.saturating_add(len);
@@ -44,7 +40,6 @@ pub fn parse(ctx: Ctx, data: &[u8], start: u64, len: u64, align: u64) -> Vec<Not
     notes
 }
 
-/// Encode a note with 4-byte alignment.
 pub fn encode(ctx: Ctx, name: &[u8], n_type: u32, desc: &[u8]) -> Vec<u8> {
     let mut w = Writer::new(ctx);
     w.u32(name.len() as u32 + 1);

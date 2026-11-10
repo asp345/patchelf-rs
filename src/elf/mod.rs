@@ -1,6 +1,3 @@
-//! Reading ELF headers. Everything here is read-only and bounds-checked;
-//! editing happens on [`crate::image::Image`].
-
 pub mod codec;
 pub mod consts;
 pub mod hash;
@@ -13,7 +10,6 @@ use codec::Ctx;
 use consts::*;
 use types::{Ehdr, Phdr, Shdr};
 
-/// The parsed header tables of an ELF file.
 #[derive(Clone, Debug)]
 pub struct Elf {
     pub ctx: Ctx,
@@ -24,7 +20,6 @@ pub struct Elf {
     pub shstrndx: usize,
 }
 
-/// Check the identification bytes and return the encoding they declare.
 pub fn identify(data: &[u8]) -> Result<Ctx> {
     ensure!(data.len() >= 16 && &data[..4] == ELFMAG, "not an ELF executable");
     ensure!(data[EI_VERSION] == EV_CURRENT, "unsupported ELF version");
@@ -41,7 +36,6 @@ pub fn identify(data: &[u8]) -> Result<Ctx> {
     Ok(Ctx { is64, le })
 }
 
-/// The `e_machine` of an ELF header, if `header` starts with one.
 pub fn machine_of(header: &[u8]) -> Option<u16> {
     let ctx = identify(header).ok()?;
     ctx.u16(header, 18).ok()
@@ -99,7 +93,6 @@ impl Elf {
     }
 }
 
-/// Map `[addr, addr + len)` to a file offset through the `PT_LOAD` segments.
 pub fn vaddr_to_offset(phdrs: &[Phdr], addr: u64, len: u64) -> Option<u64> {
     phdrs
         .iter()
@@ -108,12 +101,10 @@ pub fn vaddr_to_offset(phdrs: &[Phdr], addr: u64, len: u64) -> Option<u64> {
         .map(|p| p.offset + (addr - p.vaddr))
 }
 
-/// Map a file offset back to a virtual address through the `PT_LOAD` segments.
 pub fn offset_to_vaddr(phdrs: &[Phdr], off: u64) -> Option<u64> {
     phdrs.iter().filter(|p| p.p_type == PT_LOAD).find(|p| p.contains_offset(off, 1)).map(|p| p.vaddr + (off - p.offset))
 }
 
-/// The name of section `idx`, looked up in the section name string table.
 pub fn section_name<'a>(data: &'a [u8], shdrs: &[Shdr], shstrndx: usize, idx: usize) -> Option<&'a [u8]> {
     let strtab = shdrs.get(shstrndx)?;
     let sh = shdrs.get(idx)?;
@@ -123,8 +114,8 @@ pub fn section_name<'a>(data: &'a [u8], shdrs: &[Shdr], shstrndx: usize, idx: us
     codec::cstr(data, strtab.offset.checked_add(u64::from(sh.name))?).ok()
 }
 
-/// The architecture's largest page size, used to align new segments.
-/// The list follows GNU gold's `abi_pagesize`.
+/// The architecture's largest page size. The list follows GNU gold's
+/// `abi_pagesize`.
 pub fn default_page_size(machine: u16) -> u64 {
     match machine {
         EM_ALPHA | EM_IA_64 | EM_MIPS | EM_PPC | EM_PPC64 | EM_AARCH64 | EM_TILEGX | EM_LOONGARCH => 0x10000,

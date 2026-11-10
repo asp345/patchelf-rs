@@ -1,5 +1,3 @@
-//! Behaviour checks through the library API, using committed sample binaries.
-
 use std::ffi::OsString;
 use std::path::Path;
 
@@ -46,14 +44,12 @@ fn rpath_round_trip_scrubs_old_values_and_reuses_the_segment() {
         let grown = loads(&first);
         assert_eq!(grown, loads(&input) + 1, "{name}: one segment added");
 
-        // A second, longer value is placed in the same segment and the old one disappears.
         let longer = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-second/lib:/nix/store/cccc-third/lib";
         let second = apply(&Options { rpath: Some(RpathOp::Set(longer.into())), ..opts() }, &first);
         assert_eq!(print(Options { print_rpath: true, ..opts() }, &second), format!("{longer}\n"), "{name}");
         assert_eq!(loads(&second), grown, "{name}: segment reused");
         assert!(!contains(&second, b"aaaaaaaaaaaaaaaa"), "{name}: old run path left in the file");
 
-        // Removing it scrubs the string as well.
         let removed = apply(&Options { rpath: Some(RpathOp::Remove), ..opts() }, &second);
         assert_eq!(print(Options { print_rpath: true, ..opts() }, &removed), "\n");
         assert!(!contains(&removed, b"bbbbbbbbbbbbbbbb"), "{name}: removed run path left in the file");

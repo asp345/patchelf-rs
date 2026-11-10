@@ -1,6 +1,3 @@
-//! Class-neutral views of the ELF structures patchelf touches. Every value is
-//! widened to 64 bits; `Ctx` decides the on-disk encoding.
-
 use super::codec::{Ctx, Reader, Writer};
 use crate::error::Result;
 
@@ -130,7 +127,6 @@ impl Phdr {
     pub fn mem_end(&self) -> u64 {
         self.vaddr.saturating_add(self.memsz)
     }
-    /// Whether the file range `[off, off + len)` lies inside this segment's file image.
     pub fn contains_offset(&self, off: u64, len: u64) -> bool {
         off >= self.offset && off.saturating_add(len) <= self.file_end()
     }
@@ -180,7 +176,6 @@ impl Shdr {
         w.word(self.entsize);
     }
 
-    /// Whether the section occupies bytes in the file.
     pub fn has_file_data(&self) -> bool {
         self.sh_type != super::consts::SHT_NOBITS && self.sh_type != super::consts::SHT_NULL
     }

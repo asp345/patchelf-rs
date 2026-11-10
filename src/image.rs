@@ -1,5 +1,3 @@
-//! The editable in-memory model of one ELF file.
-//!
 //! Passes change the model; they never decide where bytes go in the output.
 //! Tables that can grow (`PT_INTERP`, `.dynamic`, `.dynstr`, the program
 //! header table and new notes) are kept as values here, and
@@ -28,7 +26,6 @@ pub struct Loc {
     pub size: u64,
 }
 
-/// The `PT_INTERP` string.
 pub struct Interp {
     /// Interpreter path, without the terminating NUL.
     pub value: Vec<u8>,
@@ -36,7 +33,6 @@ pub struct Interp {
     pub dirty: bool,
 }
 
-/// The dynamic section.
 pub struct Dynamic {
     /// Entries before the first `DT_NULL`. `DT_MIPS_RLD_MAP_REL` values are
     /// stored as absolute addresses here and made relative again on output,
@@ -62,7 +58,6 @@ impl Dynamic {
     }
 }
 
-/// The dynamic string table.
 pub struct StrTab {
     pub bytes: Vec<u8>,
     pub loc: Loc,
@@ -86,7 +81,6 @@ impl StrTab {
     }
 }
 
-/// A note that the layout must add to the file.
 pub struct NewNote {
     pub section_name: &'static [u8],
     pub bytes: Vec<u8>,
@@ -102,7 +96,6 @@ struct VerNaux {
     index: u16,
 }
 
-/// The dynamic symbol table.
 #[derive(Clone, Copy, Debug)]
 pub struct SymTab {
     pub offset: u64,
@@ -112,13 +105,11 @@ pub struct SymTab {
 
 pub struct Image {
     pub ctx: Ctx,
-    /// Working copy of the file. In-place edits are made here.
     pub data: Vec<u8>,
     pub ehdr: Ehdr,
     pub phdrs: Vec<Phdr>,
     pub shdrs: Vec<Shdr>,
     pub shstrndx: usize,
-    /// The program header table as read; its slots can be reused in place.
     pub orig_phdrs: Vec<Phdr>,
     /// Number of section headers as read (the space available at `e_shoff`).
     pub orig_shnum: usize,
@@ -131,7 +122,6 @@ pub struct Image {
     pub interp_stripped: bool,
     pub dynstr: Option<StrTab>,
     pub new_notes: Vec<NewNote>,
-    /// File ranges to zero in the output.
     pub zero_ranges: Vec<(u64, u64)>,
     pub changed: bool,
 }
@@ -221,8 +211,6 @@ impl Image {
         self.shdrs.iter().any(|s| s.sh_type == SHT_NOBITS && s.flags & SHF_ALLOC != 0 && s.addr == addr && s.size > 0)
     }
 
-    // ----- basic queries -----
-
     /// Whether the kernel loads this file directly (it has an interpreter or is non-PIE).
     pub fn is_executable(&self) -> bool {
         self.ehdr.e_type == ET_EXEC || self.phdrs.iter().any(|p| p.p_type == PT_INTERP)
@@ -259,18 +247,14 @@ impl Image {
         self.dynstr.as_ref().ok_or_else(|| Error::new("the dynamic section has no string table"))
     }
 
-    /// The string at `off` in the dynamic string table.
     pub fn string(&self, off: u64) -> Result<Vec<u8>> {
         Ok(self.dynstr()?.get(off)?.to_vec())
     }
 
-    /// Values of all dynamic entries with `tag`, resolved as strings.
     pub fn dynamic_strings(&self, tag: u64) -> Result<Vec<Vec<u8>>> {
         let dynamic = self.dynamic()?;
         dynamic.entries.iter().filter(|d| d.tag == tag).map(|d| self.string(d.val)).collect()
     }
-
-    // ----- dynamic symbols -----
 
     pub fn dynsym(&self) -> Result<Option<SymTab>> {
         let Some(dynamic) = &self.dynamic else { return Ok(None) };
@@ -301,6 +285,9 @@ impl Image {
             if let Some(n) = hash::gnu_symbol_count(self.ctx, &self.data, off)? {
                 return Ok(n);
             }
+            // A hash table without hashed symbols does not give the number of
+            // undefined ones. The symbol table is then taken to end where the
+            // next table starts.
             return Ok((self.table_limit(addr) - addr) / entsize);
         }
         bail!("cannot determine the number of dynamic symbols")
@@ -397,6 +384,10 @@ impl Image {
         Ok(needs)
     }
 
+    /// Drop the version requirements that `keep(file, version index)`
+    /// rejects. The loader follows `vn_next` from `DT_VERNEED` and ignores
+    /// `DT_VERNEEDNUM`, so the table has to start with a requirement that
+    /// stays, and `DT_VERNEED` goes when none is left.
     pub fn retain_version_needs(&mut self, mut keep: impl FnMut(&[u8], u16) -> bool) -> Result<()> {
         let needs = self.version_needs()?;
         let ctx = self.ctx;
@@ -471,6 +462,7 @@ impl Image {
         if let Some(t) = self.dynsym()? {
             if let Some(versym) = self.versym(&t)? {
                 for i in 0..t.count {
+                    // Bit 15 only hides a symbol. Index 1 is the unversioned global definition.
                     let index = ctx.u16(&self.data, versym + 2 * i)? & 0x7fff;
                     if dropped.contains(&index) {
                         ctx.put_u16(&mut self.data, versym + 2 * i, 1)?;
@@ -485,9 +477,6 @@ impl Image {
         Ok(())
     }
 
-    // ----- strings -----
-
-    /// Every known reference into the dynamic string table.
     pub fn string_refs(&self) -> Result<Vec<u64>> {
         let mut refs = Vec::new();
         let Some(dynamic) = &self.dynamic else { return Ok(refs) };
@@ -545,7 +534,6 @@ impl Image {
         if let Some(off) = self.dynstr()?.find(s) {
             return Ok(off as u64);
         }
-        // Reuse the space of a released string nothing points into any more.
         let live = self.live_bytes(replaced)?;
         let strtab = self.dynstr.as_mut().unwrap();
         strtab.dirty = true;
@@ -562,6 +550,8 @@ impl Image {
         Ok(off as u64)
     }
 
+    /// [`Image::intern`] for many strings at once, in one pass over the
+    /// table. The space of released strings is not reused.
     pub fn intern_all(&mut self, strings: &[&[u8]]) -> Result<Vec<u64>> {
         self.dynstr()?;
         let strtab = self.dynstr.as_mut().unwrap();
@@ -591,7 +581,6 @@ impl Image {
         Ok(result)
     }
 
-    /// Overwrite released strings that nothing references any more.
     pub fn scrub_released_strings(&mut self) -> Result<()> {
         if self.dynstr.as_ref().is_none_or(|s| s.released.is_empty()) {
             return Ok(());
@@ -610,9 +599,6 @@ impl Image {
         Ok(())
     }
 
-    // ----- sections -----
-
-    /// Delete section `idx` and renumber every reference to later sections.
     pub fn remove_section(&mut self, idx: usize) -> Result<()> {
         ensure!(idx != 0 && idx < self.shdrs.len(), "invalid section index {idx}");
         ensure!(idx != self.shstrndx, "cannot remove the section name string table");

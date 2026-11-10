@@ -1,11 +1,3 @@
-//! patchelf: modify the dynamic loader, run path and dependencies of ELF files.
-//!
-//! The work for each file is split into three stages:
-//! 1. [`image::Image::load`] parses the file into an editable model.
-//! 2. [`passes`] apply the requested changes to the model, one feature per pass.
-//! 3. [`layout::emit`] decides where everything goes and produces the bytes,
-//!    and [`validate`] checks them before anything is written.
-
 pub mod cli;
 pub mod elf;
 pub mod error;
@@ -45,8 +37,6 @@ fn patch_file(opts: &Options, file: &Path) -> Result<()> {
     }
 }
 
-/// Apply `opts` to an ELF image in memory. Printed output goes to `out`.
-/// Returns the new file contents, or `None` if nothing changed.
 pub fn patch_bytes(opts: &Options, input: &[u8], out: &mut dyn std::io::Write) -> Result<Option<Vec<u8>>> {
     let mut img = Image::load(input.to_vec())?;
     for pass in passes::build(opts) {

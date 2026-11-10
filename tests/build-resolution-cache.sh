@@ -16,7 +16,6 @@ cp libfoo.so "${SCRATCH}/libsC/"
 "${PATCHELF}" --set-rpath "$(pwd)/${SCRATCH}/libsA:$(pwd)/${SCRATCH}/libsB" "${SCRATCH}/main"
 "${PATCHELF}" --build-resolution-cache "${SCRATCH}/main"
 
-# The note must be present and owned by "NixOS".
 notes=$(${READELF} -n "${SCRATCH}/main")
 echo "$notes"
 if ! echo "$notes" | grep -q "NixOS"; then
@@ -24,7 +23,6 @@ if ! echo "$notes" | grep -q "NixOS"; then
     exit 1
 fi
 
-# There must be exactly one allocated .note.nixos.ldcache section ...
 sections=$(${READELF} -SW "${SCRATCH}/main")
 count=$(echo "$sections" | grep -c "\.note\.nixos\.ldcache")
 if [ "$count" != 1 ]; then
@@ -36,13 +34,12 @@ if ! echo "$sections" | grep "\.note\.nixos\.ldcache" | grep -q " A "; then
     exit 1
 fi
 
-# ... covered by a PT_NOTE program header (so the loader can find it) ...
+# The loader finds the note through a PT_NOTE program header.
 if ! ${READELF} -lW "${SCRATCH}/main" | grep -q "NOTE"; then
     echo "FAIL: no PT_NOTE program header"
     exit 1
 fi
 
-# ... and the descriptor must reference the resolved dependency.
 strings=$(${READELF} -p .note.nixos.ldcache "${SCRATCH}/main")
 echo "$strings"
 if ! echo "$strings" | grep -q "libfoo.so"; then
@@ -54,7 +51,6 @@ if ! echo "$strings" | grep -q "${SCRATCH}/libsA/libfoo.so"; then
     exit 1
 fi
 
-# Building again is idempotent: it must not add a second note.
 "${PATCHELF}" --build-resolution-cache "${SCRATCH}/main"
 count=$(${READELF} -SW "${SCRATCH}/main" | grep -c "\.note\.nixos\.ldcache")
 if [ "$count" != 1 ]; then
@@ -62,7 +58,6 @@ if [ "$count" != 1 ]; then
     exit 1
 fi
 
-# DT_RPATH (no DT_RUNPATH) must also get a cache.
 cp main "${SCRATCH}/main-rpath"
 "${PATCHELF}" --force-rpath --set-rpath "$(pwd)/${SCRATCH}/libsA" "${SCRATCH}/main-rpath"
 if ${READELF} -d "${SCRATCH}/main-rpath" | grep -q "RUNPATH"; then
@@ -75,8 +70,6 @@ if ! ${READELF} -p .note.nixos.ldcache "${SCRATCH}/main-rpath" | grep -q "${SCRA
     exit 1
 fi
 
-# Changing the run path removes the existing cache note; rebuilding afterwards
-# writes a fresh note that resolves to the new paths.
 cp main "${SCRATCH}/main-stale"
 "${PATCHELF}" --set-rpath "$(pwd)/${SCRATCH}/libsA" "${SCRATCH}/main-stale"
 "${PATCHELF}" --build-resolution-cache "${SCRATCH}/main-stale"
@@ -91,7 +84,6 @@ if ! ${READELF} -p .note.nixos.ldcache "${SCRATCH}/main-stale" | grep -q "${SCRA
     exit 1
 fi
 
-# No run path: warn, write nothing.
 cp main "${SCRATCH}/main-norpath"
 "${PATCHELF}" --remove-rpath "${SCRATCH}/main-norpath"
 warn=$("${PATCHELF}" --build-resolution-cache "${SCRATCH}/main-norpath" 2>&1 >/dev/null)

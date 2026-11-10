@@ -1,10 +1,6 @@
 #! /bin/sh -ue
 
-# Usage: killed_by_signal $?
-#
-# Returns true if the exit code indicates that the program was killed
-# by a signal. This works because the exit code of processes that were
-# killed by a signal is 128 plus the signal number.
+# The exit code of a process killed by a signal is 128 plus the signal number.
 killed_by_signal() {
     [ "$1" -ge 128 ]
 }
@@ -13,12 +9,10 @@ killed_by_signal() {
 # be regenerated).
 TEST_DIR=$(dirname "$(readlink -f "$0")")/invalid-elf
 
-# Directory of fixtures generated below.
 SCRATCH=scratch/$(basename "$0" .sh)
 rm -rf "${SCRATCH}"
 mkdir -p "${SCRATCH}"
 
-# --- Generated fixtures ---
 # Derive single-field corruptions from a stable committed ELF64-LE binary so
 # each one damages exactly the field it is named after.
 base="$TEST_DIR/../no-rpath-prebuild/no-rpath-amd64"
@@ -74,9 +68,6 @@ cp "$base" "$SCRATCH/invalid-dynamic-noterm"
 dd if=/dev/zero bs=1 count="$dynamic_size" 2>/dev/null | tr '\0' '\377' \
     | dd of="$SCRATCH/invalid-dynamic-noterm" bs=1 seek="$dynamic_off" conv=notrunc status=none
 
-# --- Test cases ---
-# Each test case is listed here as <directory>:<filename>. The names should
-# roughly indicate what makes the given ELF file invalid.
 TEST_CASES="
     $SCRATCH:invalid-shrstrtab-idx
     $SCRATCH:invalid-shrstrtab-size
@@ -166,7 +157,6 @@ for tcase in $TEST_CASES; do
     fi
 done
 
-# This input is valid; it must be edited successfully, not rejected.
 "${PATCHELF}" --set-rpath /x --output /dev/null "$SCRATCH/valid-note-addralign-zero"
 
 if [ -z "$FAILED_TESTS" ]; then

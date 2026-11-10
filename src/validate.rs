@@ -1,5 +1,3 @@
-//! Structural checks on a finished file.
-//!
 //! patchelf refuses to write a file in which any of these checks fails,
 //! unless the same problem was already present in the input (some
 //! toolchains produce odd but working files, and patching them should
@@ -12,7 +10,6 @@ use crate::elf::consts::*;
 use crate::elf::types::{Dyn, Phdr};
 use crate::elf::{vaddr_to_offset, Elf};
 
-/// Return a description of every problem found in `data`.
 pub fn problems(data: &[u8]) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     let elf = match Elf::parse(data) {

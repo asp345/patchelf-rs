@@ -13,11 +13,9 @@ suffix="_special_suffix"
 
 cd "${SCRATCH}"
 
-###############################################################################
 # Test that all symbols in the dynamic symbol table will have the expected
 # names after renaming.
 # Also test that if we rename all symbols back, the symbols are as expected
-###############################################################################
 
 list_symbols() {
     nm -D "$@" | awk '{ print $NF }' | sed '/^ *$/d'
@@ -42,10 +40,6 @@ diff orig_syms rev_syms > diff_orig_syms_rev_syms || exit 1
 sed "s/${suffix}//" map_syms | awk -F @ '{ if ($1 == $2 || $1 == $3) { print $1; } else { print $0; }}' | sort > map_syms_r
 diff orig_syms map_syms_r > diff_orig_syms_map_syms_r || exit 1
 
-###############################################################################
-# Check the relocation tables after renaming
-###############################################################################
-
 print_relocation_table() {
     readelf -W -r "$1" | awk '{ printf "%s\n",$5 }' | cut -f1 -d@
 }
@@ -58,7 +52,6 @@ diff orig_rel rev_rel > diff_orig_rel_rev_rel || exit 1
 sed "s/${suffix}//" map_rel > map_rel_r
 diff orig_rel map_rel_r > diff_orig_rel_map_rel_r || exit 1
 
-###############################################################################
 # Test that the hash table is correctly updated.
 # For this to work, we need to rename symbols and actually use the library
 # Here we:
@@ -66,7 +59,6 @@ diff orig_rel map_rel_r > diff_orig_rel_map_rel_r || exit 1
 #    2. Copy the library and many-syms-main, which uses it, into a new directory
 #    3. Rename the symbols in both according to the map
 #    4. Run many-syms-main against the renamed library
-###############################################################################
 
 echo "# Create the map"
 list_symbols --defined-only "$full_lib_name" | cut -d@ -f1 | sort -u | awk "{printf \"%s %s${suffix}\n\",\$1,\$1}" > map

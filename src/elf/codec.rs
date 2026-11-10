@@ -1,8 +1,5 @@
-//! Bounds-checked, class- and byte-order-aware reading and writing.
-
 use crate::error::{Error, Result};
 
-/// The two properties that decide how every ELF field is encoded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ctx {
     pub is64: bool,
@@ -20,7 +17,6 @@ fn range(off: u64, len: u64) -> Result<std::ops::Range<usize>> {
     Ok(start..end)
 }
 
-/// Return `data[off..off + len]`, or an error if that range is not in `data`.
 pub fn slice(data: &[u8], off: u64, len: u64) -> Result<&[u8]> {
     data.get(range(off, len)?).ok_or_else(|| out_of_bounds(off, len))
 }
@@ -29,7 +25,6 @@ pub fn slice_mut(data: &mut [u8], off: u64, len: u64) -> Result<&mut [u8]> {
     data.get_mut(range(off, len)?).ok_or_else(|| out_of_bounds(off, len))
 }
 
-/// Read a NUL-terminated string starting at `off` (without the NUL).
 pub fn cstr(data: &[u8], off: u64) -> Result<&[u8]> {
     let start = usize::try_from(off).map_err(|_| out_of_bounds(off, 1))?;
     let rest = data.get(start..).ok_or_else(|| out_of_bounds(off, 1))?;
@@ -92,7 +87,6 @@ impl Ctx {
         let b: [u8; 8] = slice(data, off, 8)?.try_into().unwrap();
         Ok(if self.le { u64::from_le_bytes(b) } else { u64::from_be_bytes(b) })
     }
-    /// A class-sized word (address, offset, size, ...).
     pub fn word_at(self, data: &[u8], off: u64) -> Result<u64> {
         if self.is64 {
             self.u64(data, off)
@@ -127,7 +121,6 @@ impl Ctx {
     }
 }
 
-/// Sequential reader over a byte slice.
 pub struct Reader<'a> {
     data: &'a [u8],
     pos: u64,
@@ -172,7 +165,6 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Sequential writer into a growing buffer.
 pub struct Writer {
     pub buf: Vec<u8>,
     ctx: Ctx,
@@ -197,8 +189,8 @@ impl Writer {
         let b = if self.ctx.le { v.to_le_bytes() } else { v.to_be_bytes() };
         self.buf.extend_from_slice(&b);
     }
-    /// Write a class-sized word. 32-bit values are truncated; callers check
-    /// ranges where it matters (addresses always fit by construction).
+    /// 32-bit values are truncated; callers check ranges where it matters
+    /// (addresses always fit by construction).
     pub fn word(&mut self, v: u64) {
         if self.ctx.is64 {
             self.u64(v)
@@ -211,7 +203,6 @@ impl Writer {
     }
 }
 
-/// Round `v` up to a multiple of `align`, saturating at `u64::MAX`.
 pub fn align_up(v: u64, align: u64) -> u64 {
     if align <= 1 {
         v

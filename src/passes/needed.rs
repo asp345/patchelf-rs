@@ -1,5 +1,3 @@
-//! `--print-needed`, `--remove-needed`, `--replace-needed`, `--add-needed`.
-
 use std::io::Write;
 
 use super::{rescache, NameMap, Names, Pass};
@@ -55,6 +53,7 @@ impl Pass for Remove {
         let dynamic = img.dynamic_mut()?;
         dynamic.entries = kept;
         dynamic.dirty = true;
+        // The loader aborts on a version requirement whose library is not loaded.
         img.retain_version_needs(|file, _| !self.0.contains(file))?;
         for off in removed {
             img.release_string(off)?;

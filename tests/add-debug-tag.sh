@@ -7,7 +7,6 @@ mkdir -p "${SCRATCH}"
 
 cp libsimple.so "${SCRATCH}"/
 
-# check there is no DT_DEBUG tag
 debugTag=$($READELF -d "${SCRATCH}/libsimple.so")
 echo ".dynamic before: $debugTag"
 if echo "$debugTag" | grep -q DEBUG; then
@@ -15,10 +14,8 @@ if echo "$debugTag" | grep -q DEBUG; then
     exit 1
 fi
 
-# set DT_DEBUG
 "${PATCHELF}" --add-debug-tag "${SCRATCH}/libsimple.so"
 
-# check there is DT_DEBUG tag
 debugTag=$($READELF -d "${SCRATCH}/libsimple.so")
 echo ".dynamic before: $debugTag"
 if ! echo "$debugTag" | grep -q DEBUG; then

@@ -1,5 +1,3 @@
-//! Turn an edited [`Image`] back into bytes.
-//!
 //! The layout works on *regions*: tables that the loader finds only through
 //! headers, never through code, and that can therefore move. They are
 //! `PT_INTERP`, notes, `.dynamic`, and the tables the dynamic section points
@@ -34,12 +32,14 @@ use headers::{encode_section_counts, move_symbols};
 use placement::{evacuation, place_segment, reusable_tail, segment_alignment};
 use regions::{collect_regions, Content, Fate, Ref, Region};
 
+/// Unused bytes at the start of the new segment. llvm-objcopy and llvm-strip
+/// (LLVM 18) take a program header that starts at the same file offset as a
+/// `PT_LOAD` and comes before it in the table, such as `PT_INTERP`, for the
+/// parent of that segment and then misplace it.
 const GAP_BEFORE_NESTED_HEADERS: u64 = 8;
 
 pub struct Config {
-    /// Alignment for the new segment (`--page-size`).
     pub page_size: Option<u64>,
-    /// Zero old copies of moved regions.
     pub clobber_old: bool,
 }
 
@@ -53,7 +53,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     let unused = img.phdrs.iter().filter(|p| p.p_type == PT_NULL).count() as u64;
     let mut regions = collect_regions(&img);
 
-    // ---- regions whose contents changed ----
     for r in regions.iter_mut() {
         let (dirty, size) = match r.content {
             Content::Interp => {
@@ -89,7 +88,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         + regions.iter().filter(|r| r.movable).map(|r| moved_size(&img, r) + r.align).sum::<u64>()
         + img.new_notes.iter().map(|n| n.bytes.len() as u64 + 4).sum::<u64>();
 
-    // ---- decide what moves, and where the program headers go ----
     let mut pht_moves = false;
     let mut reuse: Option<usize> = None;
     let mut reuse_checked = false;
@@ -132,7 +130,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     };
     let need_segment = pht_moves || !img.new_notes.is_empty() || regions.iter().any(|r| r.fate == Fate::Move);
 
-    // ---- place the new segment ----
     let sht_size = img.orig_shnum as u64 * ctx.shdr_size() as u64;
     let sht_is_last = img.orig_shnum > 0 && img.ehdr.shoff + sht_size == img.data.len() as u64;
     let truncate_at = match reuse {
@@ -162,6 +159,7 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         let max_align = items.iter().map(|it| it.2).max().unwrap_or(1).min(4096);
         let upper_bound: u64 = GAP_BEFORE_NESTED_HEADERS + items.iter().map(|it| it.1 + it.2).sum::<u64>();
         let (seg_off, seg_vaddr, align) = match reuse {
+            // A rebuilt segment keeps its place, which is only congruent modulo its own alignment.
             Some(li) => (img.phdrs[li].offset, img.phdrs[li].vaddr, img.phdrs[li].align),
             None => {
                 let align = segment_alignment(&img, cfg);
@@ -214,7 +212,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     }
     move_symbols(&mut img, &section_moves)?;
 
-    // ---- snapshot the bytes of regions that move unchanged ----
     let mut raw_bytes: Vec<Option<Vec<u8>>> = Vec::new();
     for r in &regions {
         raw_bytes.push(if r.fate == Fate::Move && r.content == Content::Raw {
@@ -224,7 +221,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         });
     }
 
-    // ---- make every reference follow its region ----
     let mut strsz_changed = false;
     for (i, r) in regions.iter().enumerate() {
         let new_size = match r.fate {
@@ -284,7 +280,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         d.dirty = true;
     }
 
-    // ---- new program headers and sections ----
     if let Some(load) = segment.clone() {
         match reuse {
             Some(li) => img.phdrs[li] = load,
@@ -349,7 +344,7 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         (p.offset, p.vaddr, p.paddr, p.filesz, p.memsz) = (new_phoff, phaddr, phaddr, phsize, phsize);
     }
 
-    // ---- serialize the dynamic section, now that everything it points at is final ----
+    // The dynamic section is serialized here, where everything it points at has its final address.
     let mut dynamic_out: Option<(u64, Vec<u8>)> = None;
     if let Some(ri) = regions.iter().position(|r| r.content == Content::Dynamic) {
         let r = &regions[ri];
@@ -369,7 +364,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         }
     }
 
-    // ---- write ----
     let mut out = img.data[..truncate_at as usize].to_vec();
     let zero = |out: &mut Vec<u8>, off: u64, len: u64| {
         if off < truncate_at {
@@ -439,7 +433,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         put(&mut out, off, &n.bytes)?;
     }
 
-    // ---- non-allocated tail: sections after a rebuilt segment, .shstrtab, section headers ----
     if reuse.is_some() {
         for si in 0..img.shdrs.len() {
             let s = &img.shdrs[si];
@@ -486,7 +479,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Remove the last `count` `PT_NULL` entries, to make room for new ones.
 fn drop_unused(phdrs: &mut Vec<Phdr>, count: u64) {
     for _ in 0..count {
         let Some(i) = phdrs.iter().rposition(|p| p.p_type == PT_NULL) else { break };
@@ -494,7 +486,6 @@ fn drop_unused(phdrs: &mut Vec<Phdr>, count: u64) {
     }
 }
 
-/// Something placed in the new segment.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Item {
     Phdrs,

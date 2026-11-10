@@ -48,7 +48,6 @@ check: all
 no-rpath-%.sh:
 	ln -sf no-rpath-prebuild.sh $@
 
-# ---- generated sources ----
 big-dynstr.c: main.c
 	cat $< > $@
 	i=1; while [ $$i -le 2000 ]; do echo "void f$$i(void) { };"; i=$$(($$i + 1)); done >> $@
@@ -59,7 +58,6 @@ many-syms-main.c:
 	i=1; while [ $$i -le 2000 ]; do echo "void f$$i(); f$$i();"; i=$$(($$i + 1)); done >> $@
 	echo "}" >> $@
 
-# ---- shared libraries ----
 libbar.so: bar.c
 	$(CC) $(SHARED) -o $@ $< -Wl,-rpath,`pwd`/no-such-path
 libbar-scoped.so: bar.c
@@ -93,7 +91,6 @@ phdr-corruption.so: void.c phdr-corruption.ld
 pht-collision.so: pht-collision.c pht-collision.ld
 	$(CC) -nostdlib -shared -Wl,-Tpht-collision.ld -o $@ pht-collision.c
 
-# ---- programs ----
 simple: simple.c
 	$(CC) -Wl,-z,noexecstack -o $@ $<
 simple-pie: simple.c

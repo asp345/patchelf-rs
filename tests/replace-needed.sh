@@ -32,7 +32,7 @@ if [ "$(wc -c < "${SCRATCH}/suffix-needed")" -gt "${inSize}" ]; then
 	exit 1
 fi
 
-# A non-suffix replacement must still be appended to .dynstr.
+# A replacement that is not a suffix of the old name.
 "${PATCHELF}" --output "${SCRATCH}/grow-needed" --replace-needed libfoo.so totallynew.so big-dynstr
 if ! "${PATCHELF}" --print-needed "${SCRATCH}/grow-needed" | grep -Fxq "totallynew.so"; then
 	echo "library totallynew.so not found as NEEDED"

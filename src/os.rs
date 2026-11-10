@@ -1,5 +1,3 @@
-//! The few places where Unix and other platforms (Windows) differ.
-//!
 //! On Unix, paths and arguments are arbitrary bytes and are kept as such.
 //! Elsewhere they are converted through (lossy) UTF-8.
 
@@ -32,7 +30,6 @@ pub fn path_of(b: &[u8]) -> PathBuf {
 pub enum Access {
     Exists,
     Read,
-    /// Searchable directory.
     Search,
 }
 

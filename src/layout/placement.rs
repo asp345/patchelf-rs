@@ -1,5 +1,3 @@
-//! Where the new segment goes, and what has to move to make room.
-
 use super::regions::{Ref, Region};
 use super::Config;
 use crate::bail;
@@ -39,6 +37,7 @@ pub(super) fn evacuation(img: &Image, regions: &[Region], n: u64) -> Option<Vec<
         }
     }
     let covered = |off: u64, len: u64| chosen.iter().any(|&i| regions[i].contains(off, len));
+    // Section headers tell which bytes are in use. Without them only zero bytes count as unused.
     let unused = |off: u64| covered(off, 1) || img.data.get(off as usize).is_none_or(|&b| b == 0);
     if img.shdrs.is_empty() && !(old_end..need_end).all(unused) {
         return None;
@@ -73,8 +72,6 @@ pub(super) fn evacuation(img: &Image, regions: &[Region], n: u64) -> Option<Vec<
     Some(chosen)
 }
 
-/// Alignment for the new segment: `--page-size`, or the largest of the
-/// architecture's page size and the existing segments' alignment.
 pub(super) fn segment_alignment(img: &Image, cfg: &Config) -> u64 {
     if let Some(p) = cfg.page_size {
         return p;
@@ -89,7 +86,6 @@ pub(super) fn segment_alignment(img: &Image, cfg: &Config) -> u64 {
     existing.max(default_page_size(img.ehdr.machine))
 }
 
-/// Pick the file offset and address of a new segment of at most `size` bytes.
 pub(super) fn place_segment(img: &Image, file_end: u64, size: u64, align: u64, start_align: u64) -> Result<(u64, u64)> {
     let loads: Vec<&Phdr> = img.phdrs.iter().filter(|p| p.p_type == PT_LOAD).collect();
     let Some(first) = loads.iter().min_by_key(|p| p.vaddr) else {
@@ -185,6 +181,8 @@ pub(super) fn reusable_tail(img: &Image, regions: &[Region], needed: u64) -> Opt
     if img.ehdr.shoff > l.offset && img.ehdr.shoff < l.file_end() {
         return None;
     }
+    // Bytes behind the segment that no section header describes, such as
+    // an appended payload, would be lost in a rebuild.
     let mut described: Vec<(u64, u64)> = img
         .shdrs
         .iter()
