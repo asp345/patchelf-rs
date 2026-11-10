@@ -1,5 +1,5 @@
 {
-  description = "A tool for modifying ELF executables and libraries";
+  description = "Unofficial fork of patchelf, a tool for modifying ELF executables and libraries, rewritten in Rust";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 

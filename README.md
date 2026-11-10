@@ -1,4 +1,6 @@
-# PatchELF
+# patchelf-rs
+
+patchelf-rs is an unofficial fork of [PatchELF](https://github.com/NixOS/patchelf) in which the implementation is rewritten in Rust. The program is still called `patchelf` and takes the same options.
 
 PatchELF is a simple utility for modifying existing ELF executables and
 libraries.  In particular, it can do the following:

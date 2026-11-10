@@ -2,11 +2,7 @@
 
 ## 0.20.0 (unreleased)
 
-patchelf has been rewritten in Rust. It has the same options and is meant as
-a drop-in replacement, but it is a new implementation rather than a port, and
-the C++ sources and the Autotools, CMake and Meson builds are gone. Build with
-`cargo build --release`; run the tests with `cargo test` and
-`make -C tests check`.
+patchelf-rs is an unofficial fork of patchelf, rewritten in Rust. The releases from 0.19.3 down are those of upstream patchelf. The program is still called `patchelf`, has the same options and is meant as a drop-in replacement, but it is a new implementation rather than a port, and the C++ sources and the Autotools, CMake and Meson builds are gone. Build with `cargo build --release`; run the tests with `cargo test` and `make -C tests check`.
 
 ### How files are rewritten
 
