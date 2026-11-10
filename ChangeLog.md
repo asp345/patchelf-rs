@@ -31,8 +31,7 @@ the C++ sources and the Autotools, CMake and Meson builds are gone. Build with
   Linux 5.18 or newer, or a recent qemu-user, unless it could be placed where
   older loaders look for it.
 * `--add-needed` no longer adds a library that is already needed.
-* `--force-rpath` on a file with both `DT_RPATH` and `DT_RUNPATH` drops the
-  `DT_RUNPATH`, which would otherwise make the loader ignore `DT_RPATH`.
+* `--force-rpath` on a file with both `DT_RPATH` and `DT_RUNPATH` leaves a single `DT_RPATH`. `--add-rpath` and `--shrink-rpath` start from the `DT_RUNPATH` value, which is the one the loader used, and the old `DT_RPATH` value is dropped. Earlier releases turned the `DT_RUNPATH` into a second `DT_RPATH`.
 * `--shrink-rpath` keeps empty run path entries (the current directory) like
   other relative ones, and ignores unreadable or non-ELF files instead of
   failing.
@@ -56,6 +55,8 @@ the C++ sources and the Autotools, CMake and Meson builds are gone. Build with
   and keeps the System V hash table chains intact. On MIPS, where symbol
   order is tied to the GOT, it rebuilds `.hash` and `.MIPS.xhash` without
   reordering symbols (it used to reorder them, breaking the GOT).
+* `--remove-needed` also removes the version requirements of the removed library, and the symbols that used them become unversioned. The loader used to abort on the leftover requirements with ``Assertion `needed != NULL' failed`` (#214, #115).
+* `--clear-symbol-version` also removes a required version that no symbol uses any more, so the loader no longer asks the library for it (#284, #252).
 * Unused `PT_NULL` program headers are reused when the table needs room.
 * Malformed files can no longer make patchelf crash or allocate huge amounts
   of memory.
