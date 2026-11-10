@@ -31,7 +31,7 @@ rustPlatform.buildRustPackage {
   '';
 
   meta = {
-    homepage = "https://github.com/NixOS/patchelf";
+    homepage = "https://github.com/asp345/patchelf-rs";
     description = "Small utility to modify the dynamic linker and RPATH of ELF executables";
     license = lib.licenses.gpl3Plus;
     mainProgram = "patchelf";
