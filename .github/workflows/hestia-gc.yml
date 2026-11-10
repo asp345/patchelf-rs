@@ -3,8 +3,6 @@ name: Hestia cache GC
 # PR-scoped caches die with their branch; the default-branch scope grows
 # forever without this.
 on:
-  schedule:
-    - cron: "23 3 * * *"
   workflow_dispatch:
     inputs:
       dry-run:
