@@ -44,24 +44,24 @@
       };
 
       hydraJobs = {
-        tarball = pkgs.runCommand "patchelf-tarball-${version}" { } ''
+        tarball = pkgs.runCommand "patchelf-rs-tarball-${version}" { } ''
           mkdir -p $out/tarballs $out/nix-support
-          cp -r ${src} patchelf-${version}
-          chmod -R u+w patchelf-${version}
-          tar -czf $out/tarballs/patchelf-${version}.tar.gz patchelf-${version}
-          tar -cjf $out/tarballs/patchelf-${version}.tar.bz2 patchelf-${version}
+          cp -r ${src} patchelf-rs-${version}
+          chmod -R u+w patchelf-rs-${version}
+          tar -czf $out/tarballs/patchelf-rs-${version}.tar.gz patchelf-rs-${version}
+          tar -cjf $out/tarballs/patchelf-rs-${version}.tar.bz2 patchelf-rs-${version}
           cp ${./README.md} $out/README.md
           for f in $out/tarballs/*; do echo "file source-dist $f" >> $out/nix-support/hydra-build-products; done
           echo "doc readme $out/README.md" >> $out/nix-support/hydra-build-products
         '';
 
-        build = forAllSystems (system: self.packages.${system}.patchelf);
+        build = forAllSystems (system: self.packages.${system}.patchelf-rs);
 
         # To get the mingw compiler from the hydra cache
-        inherit (self.packages.x86_64-linux) patchelf-win64;
+        inherit (self.packages.x86_64-linux) patchelf-rs-win64;
 
         release = pkgs.releaseTools.aggregate {
-          name = "patchelf-${version}";
+          name = "patchelf-rs-${version}";
           constituents = [
             self.hydraJobs.tarball
             self.hydraJobs.build.x86_64-linux
@@ -84,7 +84,7 @@
         in
         {
           default = pkgs.mkShell {
-            inputsFrom = [ self.packages.${system}.patchelf ];
+            inputsFrom = [ self.packages.${system}.patchelf-rs ];
             packages = [
               pkgs.clippy
               pkgs.rustfmt
@@ -101,18 +101,18 @@
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
-          patchelf = patchelfFor pkgs;
-          default = self.packages.${system}.patchelf;
+          patchelf-rs = patchelfFor pkgs;
+          default = self.packages.${system}.patchelf-rs;
 
           # Statically linked, for use outside Nix.
-          patchelf-static = patchelfFor pkgs.pkgsStatic;
+          patchelf-rs-static = patchelfFor pkgs.pkgsStatic;
 
           # Tests whether the package cross-compiles.
-          patchelf-musl-cross = patchelfFor pkgs.pkgsCross.musl64;
-          patchelf-win64 = patchelfFor pkgs.pkgsCross.mingwW64;
+          patchelf-rs-musl-cross = patchelfFor pkgs.pkgsCross.musl64;
+          patchelf-rs-win64 = patchelfFor pkgs.pkgsCross.mingwW64;
         }
         // lib.optionalAttrs (system != "i686-linux") {
-          patchelf-musl = patchelfFor pkgs.pkgsMusl;
+          patchelf-rs-musl = patchelfFor pkgs.pkgsMusl;
         }
       );
 

@@ -1,5 +1,5 @@
 [package]
-name = "patchelf"
+name = "patchelf-rs"
 version = "0.20.0"
 edition = "2021"
 rust-version = "1.82"
@@ -7,6 +7,10 @@ description = "Modify the dynamic linker, RPATH and dependencies of ELF executab
 license = "GPL-3.0-or-later"
 repository = "https://github.com/asp345/patchelf-rs"
 readme = "README.md"
+
+[[bin]]
+name = "patchelf"
+path = "src/main.rs"
 
 # No dependencies on purpose: patchelf sits low in the Nix dependency graph.
 [dependencies]

@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::Path;
 
-use patchelf::cli::{self, Command, ExecstackMode, Options, RpathOp};
+use patchelf_rs::cli::{self, Command, ExecstackMode, Options, RpathOp};
 
 fn sample(name: &str) -> Vec<u8> {
     std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/no-rpath-prebuild").join(name)).unwrap()
@@ -12,12 +12,12 @@ fn opts() -> Options {
 }
 
 fn apply(o: &Options, input: &[u8]) -> Vec<u8> {
-    patchelf::patch_bytes(o, input, &mut Vec::new()).unwrap().expect("file was not changed")
+    patchelf_rs::patch_bytes(o, input, &mut Vec::new()).unwrap().expect("file was not changed")
 }
 
 fn print(o: Options, input: &[u8]) -> String {
     let mut out = Vec::new();
-    patchelf::patch_bytes(&o, input, &mut out).unwrap();
+    patchelf_rs::patch_bytes(&o, input, &mut out).unwrap();
     String::from_utf8(out).unwrap()
 }
 
@@ -26,11 +26,11 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 }
 
 fn loads(data: &[u8]) -> usize {
-    let elf = patchelf::elf::Elf::parse(data).unwrap();
-    elf.phdrs.iter().filter(|p| p.p_type == patchelf::elf::consts::PT_LOAD).count()
+    let elf = patchelf_rs::elf::Elf::parse(data).unwrap();
+    elf.phdrs.iter().filter(|p| p.p_type == patchelf_rs::elf::consts::PT_LOAD).count()
 }
 
-fn parse(args: &[&str]) -> patchelf::error::Result<Command> {
+fn parse(args: &[&str]) -> patchelf_rs::error::Result<Command> {
     cli::parse(args.iter().map(OsString::from))
 }
 
@@ -72,7 +72,7 @@ fn needed_libraries_are_added_first_and_only_once() {
     let added = apply(&Options { add_needed: ["libb.so".into(), "liba.so".into()].into(), ..opts() }, &input);
     assert_eq!(print(Options { print_needed: true, ..opts() }, &added), format!("liba.so\nlibb.so\n{before}"));
     let again =
-        patchelf::patch_bytes(&Options { add_needed: ["liba.so".into()].into(), ..opts() }, &added, &mut Vec::new());
+        patchelf_rs::patch_bytes(&Options { add_needed: ["liba.so".into()].into(), ..opts() }, &added, &mut Vec::new());
     assert!(matches!(again, Ok(None)), "adding an existing library changes nothing");
 }
 

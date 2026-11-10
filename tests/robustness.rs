@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use patchelf::cli::{ExecstackMode, Options, RpathOp};
+use patchelf_rs::cli::{ExecstackMode, Options, RpathOp};
 
 struct Rng(u64);
 
@@ -66,7 +66,7 @@ fn edits() -> Vec<Options> {
 
 fn run(opts: &Options, input: &[u8]) -> Option<Vec<u8>> {
     let mut sink = Vec::new();
-    patchelf::patch_bytes(opts, input, &mut sink).ok().flatten()
+    patchelf_rs::patch_bytes(opts, input, &mut sink).ok().flatten()
 }
 
 fn mutate(rng: &mut Rng, data: &mut [u8]) {
@@ -106,7 +106,7 @@ fn damaged_files_never_panic() {
             let opts = &edits[rng.below(edits.len() as u64) as usize];
             let result = std::panic::catch_unwind(|| {
                 if let Some(out) = run(opts, &data) {
-                    patchelf::elf::Elf::parse(&out).expect("output does not parse");
+                    patchelf_rs::elf::Elf::parse(&out).expect("output does not parse");
                     let again = &edits[(i as usize + 1) % edits.len()];
                     run(again, &out);
                 }
@@ -128,9 +128,9 @@ fn unmodified_fixtures_patch_cleanly() {
         let data = std::fs::read(&file).unwrap();
         for opts in edits() {
             let mut sink = Vec::new();
-            match patchelf::patch_bytes(&opts, &data, &mut sink) {
+            match patchelf_rs::patch_bytes(&opts, &data, &mut sink) {
                 Ok(Some(out)) => {
-                    assert!(patchelf::validate::problems(&out).is_subset(&patchelf::validate::problems(&data)))
+                    assert!(patchelf_rs::validate::problems(&out).is_subset(&patchelf_rs::validate::problems(&data)))
                 }
                 Ok(None) => {}
                 Err(e) => {

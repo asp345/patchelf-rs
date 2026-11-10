@@ -8,7 +8,7 @@
 }:
 
 rustPlatform.buildRustPackage {
-  pname = "patchelf";
+  pname = "patchelf-rs";
   inherit version src;
 
   cargoLock.lockFile = ./Cargo.lock;

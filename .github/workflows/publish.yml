@@ -17,7 +17,7 @@ jobs:
           install -D -t ./dist ./result/tarballs/*.tar.bz2 ./result/tarballs/*.tar.gz
       - uses: actions/upload-artifact@v7
         with:
-          name: patchelf-tarball
+          name: patchelf-rs-tarball
           path: dist/*
 
   build_windows:
@@ -30,12 +30,12 @@ jobs:
       - uses: Mic92/hestia@v3
       - name: Build windows executable
         run: |
-          nix build -L .#patchelf-win64
-          version=$(nix eval --raw .#patchelf-win64.version)
-          install -D ./result/bin/patchelf.exe ./dist/patchelf-win64-$version.exe
+          nix build -L .#patchelf-rs-win64
+          version=$(nix eval --raw .#patchelf-rs-win64.version)
+          install -D ./result/bin/patchelf.exe ./dist/patchelf-rs-win64-$version.exe
       - uses: actions/upload-artifact@v7
         with:
-          name: patchelf-windows
+          name: patchelf-rs-windows
           path: dist/*
 
   test_windows:
@@ -46,12 +46,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: patchelf-windows
+          name: patchelf-rs-windows
           path: dist
       - name: Show binaries
         run: dir .\\dist
       - name: Test windows 64-bit binary
-        run: .\\dist\\patchelf-win64-*.exe --version
+        run: .\\dist\\patchelf-rs-win64-*.exe --version
 
   build_musl:
     name: Build static musl binaries
@@ -78,7 +78,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: patchelf-tarball
+          name: patchelf-rs-tarball
           path: dist
       - name: Build binaries
         run: |
@@ -88,7 +88,7 @@ jobs:
           apk add build-base cargo binutils
           tar -xf dist/*.tar.bz2
           rm -f dist/*
-          cd patchelf-*
+          cd patchelf-rs-*
           RUSTFLAGS="-C target-feature=+crt-static" cargo build --release
           make -C tests check PATCHELF=\$(pwd)/target/release/patchelf || (cat tests/results.log; exit 1)
           install -D -s target/release/patchelf /patchelf/bin/patchelf
@@ -96,7 +96,7 @@ jobs:
           install -D -m644 completions/zsh/_patchelf /patchelf/share/zsh/site-functions/_patchelf
           version=\$(sed -n 's/^version = "\\(.*\\)"/\\1/p' Cargo.toml | head -1)
           cd -
-          tar -czf ./dist/patchelf-\$version-\$(uname -m).tar.gz -C /patchelf .
+          tar -czf ./dist/patchelf-rs-\$version-\$(uname -m).tar.gz -C /patchelf .
           EOF
 
           if [ "${{ matrix.platform }}" == "i386" ]; then
@@ -110,13 +110,13 @@ jobs:
           cat <<EOF > check.sh
           set -e
           set -x
-          tar -xf ./dist/patchelf-*-*.tar.gz
+          tar -xf ./dist/patchelf-rs-*.tar.gz
           ./bin/patchelf --version
           EOF
           docker run --platform "$DOCKER_PLATFORM" -v $(pwd):/gha ${{ matrix.platform }}/debian:unstable-slim sh -ec "cd /gha && sh ./check.sh"
       - uses: actions/upload-artifact@v7
         with:
-          name: patchelf-${{ matrix.platform }}
+          name: patchelf-rs-${{ matrix.platform }}
           path: dist/*
 
   publish:
@@ -127,7 +127,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          pattern: patchelf-*
+          pattern: patchelf-rs-*
           merge-multiple: true
           path: dist
       - name: Upload binaries to release
