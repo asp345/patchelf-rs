@@ -58,7 +58,7 @@ local options=(
   '*--remove-needed[Removes a declared dependency on LIBRARY]:LIBRARY:_patchelf_needed_libraries'
   '--print-needed[Prints all DT_NEEDED entries of the executable]'
   '--no-default-lib[Marks the object so that the search for dependencies of this object will ignore any default library search paths]'
-  '--no-sort[Do not sort program headers or section headers]'
+  '--no-sort[Accepted for compatibility; program and section headers are never reordered]'
   '*--clear-symbol-version[Clears the version of the dynamic symbol SYMBOL]:SYMBOL:'
   '--add-debug-tag[Adds DT_DEBUG tag to the .dynamic section if not yet present in an ELF object]'
   '--build-resolution-cache[Records resolved DT_NEEDED paths in a .note.nixos.ldcache note so a loader can skip the run-path search]'

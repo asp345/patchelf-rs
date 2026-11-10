@@ -62,16 +62,16 @@ diff orig_rel map_rel_r > diff_orig_rel_map_rel_r || exit 1
 # Test that the hash table is correctly updated.
 # For this to work, we need to rename symbols and actually use the library
 # Here we:
-#    1. Create a map from all symbols in libstdc++.so as "sym sym_special_suffix"
-#    2. Copy Patchelf and all of its transitive library dependencies into a new directory
-#    3. Rename symbols in Patchelf and all dependencies according to the map
-#    4. Run patchelf with the modified dependencies
+#    1. Create a map from all symbols defined in libmany-syms.so as "sym sym_special_suffix"
+#    2. Copy the library and many-syms-main, which uses it, into a new directory
+#    3. Rename the symbols in both according to the map
+#    4. Run many-syms-main against the renamed library
 ###############################################################################
 
 echo "# Create the map"
 list_symbols --defined-only "$full_lib_name" | cut -d@ -f1 | sort -u | awk "{printf \"%s %s${suffix}\n\",\$1,\$1}" > map
 
-echo "# Copy all dependencies"
+echo "# Copy the program and the library"
 mkdir env
 cd env
 cp "$full_lib_name" "$full_main_name" .
@@ -80,7 +80,7 @@ echo "# Apply renaming"
 chmod +w ./*
 "${PATCHELF}" --rename-dynamic-symbols ../map ./*
 
-echo "# Run the patched tool and libraries"
+echo "# Run the patched program and library"
 env LD_BIND_NOW=1 LD_LIBRARY_PATH="${PWD}" ./many-syms-main
 
 # Test that other switches still work when --rename-dynamic-symbols has no effect

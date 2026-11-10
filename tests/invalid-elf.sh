@@ -20,7 +20,7 @@ mkdir -p "${SCRATCH}"
 
 # --- Generated fixtures ---
 # Derive single-field corruptions from a stable committed ELF64-LE binary so
-# each one reaches exactly the constructor check it is named after.
+# each one damages exactly the field it is named after.
 base="$TEST_DIR/../no-rpath-prebuild/no-rpath-amd64"
 
 read_le() { # file decoffset width

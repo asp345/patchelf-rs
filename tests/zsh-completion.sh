@@ -1,7 +1,7 @@
 #! /bin/sh -e
 SCRATCH=scratch/$(basename "$0" .sh)
 PATCHELF=$(readlink -f "${PATCHELF:?}")
-COMPLETIONS=$(readlink -f "${srcdir:?}/../completions/zsh")
+COMPLETIONS=$(readlink -f ../completions/zsh)
 export PATCHELF COMPLETIONS
 
 if ! command -v zsh >/dev/null; then

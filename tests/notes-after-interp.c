@@ -1,5 +1,5 @@
 /* Several 4-byte aligned notes that notes-after-interp.ld groups into one
-   PT_NOTE before .dynsym, so a .dynstr rewrite relocates them. */
+   PT_NOTE before .dynsym; see header-load-pht-growth.sh. */
 #define NOTE(name)                                   \
     __asm__(".section .note." #name ",\"a\",%note\n" \
             ".p2align 2\n"                           \

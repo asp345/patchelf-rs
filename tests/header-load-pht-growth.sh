@@ -11,14 +11,14 @@ rm -rf "${SCRATCH}"
 mkdir -p "${SCRATCH}"
 cp notes-after-interp "${SCRATCH}/main"
 
-# Eight bytes longer than the original, so the first rewrite only moves
-# .interp and always splits off a header LOAD with little slack.
+# Eight bytes longer than the original, so .interp has to move and the
+# program header table has to grow.
 interpreter=$("${PATCHELF}" --print-interpreter notes-after-interp)
 newInterpreter="$(dirname "${interpreter}")/////////$(basename "${interpreter}")"
 "${PATCHELF}" --set-interpreter "${newInterpreter}" "${SCRATCH}/main"
 
-# The second rewrite moves the notes and splits their PT_NOTE, so the program
-# header table grows past that slack. The header LOAD must grow with it.
+# A second rewrite grows the run path. A LOAD segment must still cover the
+# whole program header table.
 "${PATCHELF}" --set-rpath "$(pwd):$(printf '%0200d' 0)" "${SCRATCH}/main"
 
 check_phdr_covered() {
@@ -43,7 +43,7 @@ check_phdr_covered
 
 "${SCRATCH}/main"
 
-# A third rewrite must also preserve coverage when the header LOAD grows.
+# A third, larger rewrite must preserve that coverage too.
 "${PATCHELF}" --add-rpath "$(printf '%06000d' 0)" "${SCRATCH}/main"
 check_phdr_covered
 "${SCRATCH}/main"

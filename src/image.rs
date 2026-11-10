@@ -41,8 +41,6 @@ pub struct Dynamic {
     /// so entries can move freely.
     pub entries: Vec<Dyn>,
     pub loc: Loc,
-    /// Number of entries (including `DT_NULL` padding) that fit in place.
-    pub capacity: usize,
     pub dirty: bool,
 }
 
@@ -192,12 +190,7 @@ impl Image {
             entries.push(d);
         }
         ensure!(entries.len() < capacity, "dynamic section is not terminated by DT_NULL");
-        Ok(Some(Dynamic {
-            entries,
-            loc: Loc { offset: p.offset, addr: p.vaddr, size: p.filesz },
-            capacity,
-            dirty: false,
-        }))
+        Ok(Some(Dynamic { entries, loc: Loc { offset: p.offset, addr: p.vaddr, size: p.filesz }, dirty: false }))
     }
 
     fn load_dynstr(&self) -> Result<Option<StrTab>> {
@@ -217,10 +210,6 @@ impl Image {
     }
 
     // ----- basic queries -----
-
-    pub fn is_library_or_pie(&self) -> bool {
-        self.ehdr.e_type == ET_DYN
-    }
 
     /// Whether the kernel loads this file directly (it has an interpreter or is non-PIE).
     pub fn is_executable(&self) -> bool {
@@ -499,12 +488,5 @@ impl Image {
         }
         debug!("removed section {idx}");
         Ok(())
-    }
-
-    /// Find the section header describing an allocated table at `loc`.
-    pub fn section_at(&self, loc: &Loc) -> Option<usize> {
-        self.shdrs
-            .iter()
-            .position(|s| s.flags & SHF_ALLOC != 0 && s.has_file_data() && s.offset == loc.offset && s.addr == loc.addr)
     }
 }

@@ -1,6 +1,6 @@
 #! /bin/sh -e
-# ET_EXEC path: with the section header table ending on a page boundary, the
-# in-place SHT rewrite would land the note's own header on top of its Elf_Nhdr.
+# Non-PIE executable whose section header table ends on a page boundary: the
+# rewritten section header table must not be written over the new note.
 SCRATCH=scratch/$(basename "$0" .sh)
 READELF=${READELF:-readelf}
 PATCHELF=$(readlink -f "${PATCHELF:?}")

@@ -89,7 +89,7 @@ library. Each file goes through three stages:
    consistent but are never needed.
 2. **Passes** (`src/passes/`): each command-line feature is a separate pass
    that edits only the model. Passes run in a fixed order.
-3. **Layout** (`src/layout.rs`): once, after all passes, patchelf decides
+3. **Layout** (`src/layout/`): once, after all passes, patchelf decides
    where everything goes. Code and data never move. Tables that grew
    (interpreter, dynamic section, string table, ...) move into one new
    segment at the end of the file, and a later run rebuilds that segment

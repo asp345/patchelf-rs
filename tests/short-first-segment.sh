@@ -19,7 +19,7 @@ fi
 rm -rf "${SCRATCH}"
 mkdir -p "${SCRATCH}"
 
-gzip -c -d "${srcdir:?}/${EXEC_NAME}.gz" > "${SCRATCH}/${EXEC_NAME}"
+gzip -c -d "${EXEC_NAME}.gz" > "${SCRATCH}/${EXEC_NAME}"
 cd "${SCRATCH}"
 
 ldd "${EXEC_NAME}"

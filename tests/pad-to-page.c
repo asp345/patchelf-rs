@@ -1,7 +1,7 @@
 /* Test helper: insert zero padding before the section header table so it ends
- * on a 0x10000 boundary (covers every page size patchelf uses). This is the
- * layout that triggers the ET_EXEC note corruption in --build-resolution-cache,
- * where the in-place SHT rewrite would overwrite the note's Elf_Nhdr.
+ * on a 0x10000 boundary (covers every page size patchelf uses).
+ * build-resolution-cache-no-pie.sh uses this layout to check that the section
+ * header table is not written over the note --build-resolution-cache adds.
  *
  * The binary under test is native-endian (built by the same toolchain), so
  * fields are read and written directly.
