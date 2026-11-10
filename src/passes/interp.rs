@@ -1,5 +1,3 @@
-//! `--print-interpreter`, `--set-interpreter`.
-
 use std::io::Write;
 
 use super::Pass;

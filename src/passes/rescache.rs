@@ -26,7 +26,6 @@ const NOTE_NAME: &[u8] = b"NixOS";
 const SECTION_NAME: &[u8] = b".note.nixos.ldcache";
 const NT_NIXOS_LD_CACHE: u32 = 0x63a8_6cb6;
 
-/// An existing cache note: its file range and descriptor.
 struct Existing {
     offset: u64,
     size: u64,

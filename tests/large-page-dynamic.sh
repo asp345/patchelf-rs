@@ -21,8 +21,8 @@ mkdir -p "${SCRATCH}"
 cp large-page "${SCRATCH}/app"
 cp libfoo.so libbar.so "${SCRATCH}/"
 
-# --add-needed grows .dynamic, forcing patchelf to relocate it. The binary must
-# still run: the loader writes DT_DEBUG into .dynamic, which segfaults if it
-# landed in a read-only segment.
+# --add-needed adds an entry to .dynamic. The binary must still run: the loader
+# writes DT_DEBUG into .dynamic, which segfaults if it landed in a read-only
+# segment.
 "${PATCHELF}" --add-needed libfoo.so "${SCRATCH}/app"
 LD_LIBRARY_PATH="${SCRATCH}" "${SCRATCH}/app"

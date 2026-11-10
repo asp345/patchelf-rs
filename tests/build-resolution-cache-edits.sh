@@ -42,7 +42,6 @@ check_kept() {
     fi
 }
 
-# --- run-path edits ---
 bin="${SCRATCH}/main-set"
 make_cached "$bin" "${here}/${SCRATCH}/libsA"
 "${PATCHELF}" --set-rpath "${here}/${SCRATCH}/libsC" "$bin"
@@ -63,7 +62,6 @@ make_cached "$bin" "${here}/${SCRATCH}/libsA:${here}/${SCRATCH}/libsC"
 "${PATCHELF}" --shrink-rpath --allowed-rpath-prefixes "${here}/${SCRATCH}/libsC" "$bin"
 check_dropped "--shrink-rpath" "$bin"
 
-# --- DT_NEEDED edits ---
 bin="${SCRATCH}/main-addn"
 make_cached "$bin" "${here}/${SCRATCH}/libsC"
 "${PATCHELF}" --add-needed libbar.so "$bin"
@@ -79,7 +77,6 @@ make_cached "$bin" "${here}/${SCRATCH}/libsC"
 "${PATCHELF}" --replace-needed libfoo.so libqux.so "$bin"
 check_dropped "--replace-needed" "$bin"
 
-# --- no-op edits keep the note ---
 bin="${SCRATCH}/main-noop-removen"
 make_cached "$bin" "${here}/${SCRATCH}/libsC"
 "${PATCHELF}" --remove-needed libabsent.so "$bin"

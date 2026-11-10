@@ -6,7 +6,6 @@ mkdir -p "${SCRATCH}"
 
 cp libsimple.so "${SCRATCH}/"
 
-# set an initial DT_SONAME entry
 "${PATCHELF}" --set-soname libsimple.so.1.0 "${SCRATCH}/libsimple.so"
 newSoname=$("${PATCHELF}" --print-soname "${SCRATCH}/libsimple.so")
 if test "$newSoname" != libsimple.so.1.0; then
@@ -14,14 +13,12 @@ if test "$newSoname" != libsimple.so.1.0; then
     exit 1
 fi
 
-# print DT_SONAME
 soname=$("${PATCHELF}" --print-soname "${SCRATCH}/libsimple.so")
 if test "$soname" != libsimple.so.1.0; then
     echo "failed --print-soname test. Expected soname: libsimple.so.1.0, got: $soname"
     exit 1
 fi
 
-# replace DT_SONAME entry
 "${PATCHELF}" --set-soname libsimple.so.1.1 "${SCRATCH}/libsimple.so"
 newSoname=$("${PATCHELF}" --print-soname "${SCRATCH}/libsimple.so")
 if test "$newSoname" != libsimple.so.1.1; then

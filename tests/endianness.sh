@@ -10,13 +10,11 @@ for arch in ppc64 ppc64le; do
 
     rpath="${PWD}/${SCRATCH}"
 
-    # set rpath to scratch dir
     "${PATCHELF}" --output "${SCRATCH}/main-rpath" --set-rpath "$rpath" "${SCRATCH}/main"
 
-    # attempt to shrink rpath, should not result in empty rpath
+    # The directory provides libtest.so, so --shrink-rpath must keep it.
     "${PATCHELF}" --output "${SCRATCH}/main-shrunk" --shrink-rpath --debug "${SCRATCH}/main-rpath"
 
-    # check whether rpath is still present
     if ! "${PATCHELF}" --print-rpath "${SCRATCH}/main-shrunk" | grep -q "$rpath"; then
         echo "rpath was removed for ${arch}"
         exit 1

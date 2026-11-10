@@ -1,6 +1,3 @@
-//! `--print-rpath`, `--set-rpath`, `--add-rpath`, `--remove-rpath`,
-//! `--shrink-rpath` (with `--allowed-rpath-prefixes`) and `--force-rpath`.
-//!
 //! `DT_RUNPATH` is preferred: unless `--force-rpath` is given, a `DT_RPATH`
 //! is turned into `DT_RUNPATH` when the run path is changed, and a new entry
 //! is a `DT_RUNPATH`. With `--force-rpath` it is the other way around.
@@ -117,7 +114,6 @@ impl Pass for Modify {
 }
 
 impl Modify {
-    /// Switch between `DT_RPATH` and `DT_RUNPATH` as described in the module docs.
     fn convert_tags(&self, img: &mut Image) -> Result<()> {
         let force = self.force_rpath;
         let dynamic = img.dynamic_mut()?;
@@ -150,7 +146,6 @@ impl Modify {
     }
 }
 
-/// Indices of the `DT_RPATH` and `DT_RUNPATH` entries.
 fn entries(img: &Image) -> Result<Vec<usize>> {
     let d = img.dynamic()?;
     Ok((0..d.entries.len()).filter(|&i| matches!(d.entries[i].tag, DT_RPATH | DT_RUNPATH)).collect())

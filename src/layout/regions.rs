@@ -1,17 +1,13 @@
-//! Regions: tables that only headers point at, and that can therefore move.
-
 use crate::elf::consts::*;
 use crate::elf::hash;
 use crate::error::Result;
 use crate::image::Image;
 
-/// Where a region's bytes come from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Content {
     Interp,
     DynStr,
     Dynamic,
-    /// Bytes copied unchanged from the file.
     Raw,
 }
 
@@ -23,14 +19,11 @@ pub(super) enum Ref {
     Section(usize),
 }
 
-/// What happens to a region in the output.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Fate {
-    /// Left as it is.
     Keep,
     /// Rewritten in its old place (it still fits).
     Rewrite,
-    /// Moved into the new segment.
     Move,
 }
 
@@ -57,7 +50,6 @@ impl Region {
     }
 }
 
-/// Find the movable regions of `img`.
 pub(super) fn collect_regions(img: &Image) -> Vec<Region> {
     let ctx = img.ctx;
     let word = ctx.word() as u64;

@@ -1,11 +1,3 @@
-//! Feed damaged ELF files through every pass and the layout, and check that
-//! patchelf reports errors instead of panicking. Successful results must
-//! parse and survive a second round of edits.
-//!
-//! `PATCHELF_ROBUSTNESS_ITERS` raises the number of mutations per file
-//! (default 300), `PATCHELF_ROBUSTNESS_SEED` picks the random seed, and
-//! `PATCHELF_ROBUSTNESS_DIR` adds the files of another directory.
-
 use std::path::{Path, PathBuf};
 
 use patchelf::cli::{ExecstackMode, Options, RpathOp};
@@ -45,7 +37,6 @@ fn bytes(s: &str) -> Vec<u8> {
     s.as_bytes().to_vec()
 }
 
-/// One option set per kind of edit.
 fn edits() -> Vec<Options> {
     let base = || Options { clobber_old_sections: true, ..Options::default() };
     let long = "/nix/store/0123456789abcdefghijklmnopqrstuv-some-long-package-name-1.0/lib";
@@ -115,7 +106,6 @@ fn damaged_files_never_panic() {
             let opts = &edits[rng.below(edits.len() as u64) as usize];
             let result = std::panic::catch_unwind(|| {
                 if let Some(out) = run(opts, &data) {
-                    // A written result must parse and be editable again.
                     patchelf::elf::Elf::parse(&out).expect("output does not parse");
                     let again = &edits[(i as usize + 1) % edits.len()];
                     run(again, &out);

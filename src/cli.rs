@@ -1,4 +1,4 @@
-//! Command-line parsing. The options and their spelling match earlier releases.
+//! The options and their spelling match earlier releases.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -95,7 +95,6 @@ syntax: patchelf
   FILENAME...
 ";
 
-/// `@path` arguments are replaced by the contents of `path`.
 fn resolve(arg: OsString) -> Result<Vec<u8>> {
     let bytes = bytes_of(&arg);
     match bytes.strip_prefix(b"@") {
@@ -155,6 +154,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
     while let Some(arg) = args.next() {
         match bytes_of(&arg).as_slice() {
             b"--set-interpreter" | b"--interpreter" => {
+                // An empty path sets nothing, as in earlier releases.
                 o.set_interpreter = Some(resolve(next(&mut args)?)?).filter(|path| !path.is_empty());
             }
             b"--page-size" => {

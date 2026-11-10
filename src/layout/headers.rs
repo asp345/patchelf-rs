@@ -1,12 +1,9 @@
-//! Keeping symbol and section header tables consistent with moved data.
-
 use crate::elf::codec::slice_mut;
 use crate::elf::consts::*;
 use crate::elf::types::{Shdr, Sym};
 use crate::error::Result;
 use crate::image::Image;
 
-/// Add each moved section's address change to the symbols that lie in it.
 pub(super) fn move_symbols(img: &mut Image, moves: &[(usize, u64)]) -> Result<()> {
     if moves.is_empty() {
         return Ok(());
@@ -27,6 +24,8 @@ pub(super) fn move_symbols(img: &mut Image, moves: &[(usize, u64)]) -> Result<()
                 continue;
             }
             let Some(&(si, delta)) = moves.iter().find(|(si, _)| *si == usize::from(sym.shndx)) else { continue };
+            // Linkers attach symbols such as `__ehdr_start` to a section
+            // they lie outside of; those keep their value.
             let section = &img.shdrs[si];
             if sym.value >= section.addr && sym.value <= section.addr.saturating_add(section.size) {
                 sym.value = sym.value.wrapping_add(delta);

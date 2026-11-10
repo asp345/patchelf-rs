@@ -1,5 +1,3 @@
-//! `--print-os-abi`, `--set-os-abi`.
-
 use std::io::Write;
 
 use super::Pass;
@@ -23,7 +21,6 @@ const NAMES: &[(u8, &str)] = &[
     (13, "OpenVMS"),
 ];
 
-/// Parse the names `--set-os-abi` accepts (case-insensitive, surrounding whitespace ignored).
 pub fn parse(name: &str) -> Option<u8> {
     let abi = match name.trim().to_ascii_lowercase().as_str() {
         "system v" | "system-v" | "sysv" => 0,

@@ -7,12 +7,9 @@ mkdir -p "${SCRATCH}"
 
 cp simple-pie "${SCRATCH}/simple-pie"
 
-# Save the old OS ABI
 OLDABI=$("${PATCHELF}" --print-os-abi "${SCRATCH}/simple-pie")
-# Ensure it's not empty
 test -n "$OLDABI"
 
-# Change OS ABI and verify it has been changed
 for ABI in "System V" "HP-UX" "NetBSD" "Linux" "GNU Hurd" "Solaris" "AIX" "IRIX" "FreeBSD" "Tru64" "OpenBSD" "OpenVMS"; do
   echo "Set OS ABI to '$ABI'..."
   "${PATCHELF}" --set-os-abi "$ABI" "${SCRATCH}/simple-pie"
@@ -22,8 +19,6 @@ for ABI in "System V" "HP-UX" "NetBSD" "Linux" "GNU Hurd" "Solaris" "AIX" "IRIX"
   test "$NEWABI" = "$ABI"
 done
 
-# Reset OS ABI to the saved one
 "${PATCHELF}" --set-os-abi "$OLDABI" "${SCRATCH}/simple-pie"
 
-# Verify we still can run the executable
 "${SCRATCH}/simple-pie"

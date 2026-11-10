@@ -1,5 +1,3 @@
-//! `--clear-symbol-version` and `--rename-dynamic-symbols`.
-
 use std::collections::{BTreeSet, HashSet};
 use std::io::Write;
 
@@ -36,6 +34,7 @@ impl Pass for ClearVersion {
                 used.insert(index);
             }
         }
+        // The loader demands every version listed for a library, also one that no symbol uses any more.
         img.retain_version_needs(|_, index| used.contains(&index) || !cleared.contains(&index))
     }
 }
@@ -189,7 +188,6 @@ fn rebuild_gnu_hash(img: &mut Image, t: &SymTab, off: u64) -> Result<()> {
     renumber_relocations(img, &remap)
 }
 
-/// Apply `remap` to the symbol index of every dynamic relocation.
 fn renumber_relocations(img: &mut Image, remap: &dyn Fn(u64) -> u64) -> Result<()> {
     let ctx = img.ctx;
     let word = ctx.word() as u64;

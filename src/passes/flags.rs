@@ -1,5 +1,3 @@
-//! `--no-default-lib` and `--add-debug-tag`.
-
 use std::io::Write;
 
 use super::Pass;

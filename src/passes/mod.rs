@@ -1,5 +1,3 @@
-//! Each command-line feature is one pass over the [`Image`].
-//!
 //! Passes only edit the in-memory model. They run in the fixed order of
 //! [`build`], and the output layout is computed once, after the last pass.
 

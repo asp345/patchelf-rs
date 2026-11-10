@@ -44,7 +44,6 @@ for i in $(seq 0 $((phoff_size - 1))); do
   printf "%b" "\\$(printf '%03o' "${byte}")" | dd of="${SCRATCH_SO}" bs=1 seek=$((phoff_offset + i)) count=1 conv=notrunc 2>/dev/null
 done
 
-# Verify PHT was moved correctly
 verify_phoff=$(${READELF} -h "${SCRATCH_SO}" | awk '/Start of program headers:/{print $5}')
 if [ "${verify_phoff}" != "${new_phoff}" ]; then
   echo "ERROR: Failed to relocate PHT (expected offset ${new_phoff}, got ${verify_phoff})"
@@ -55,7 +54,6 @@ fi
 # It should detect that there's no room to grow it in place.
 "${PATCHELF}" --add-needed libfoo.so "${SCRATCH_SO}"
 
-# Verify .adjacent_data still contains 16 'z' characters (0x7a)
 if ! ${READELF} -p .adjacent_data "${SCRATCH_SO}" 2>&1 | grep -q "zzzzzzzzzzzzzzzz"; then
   echo "ERROR: .adjacent_data was corrupted by PHT expansion!"
   ${READELF} -x .adjacent_data "${SCRATCH_SO}"

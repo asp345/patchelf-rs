@@ -27,7 +27,6 @@ if ! echo "$newRPath" | grep -q '/foo:/bar'; then
     exit 1
 fi
 
-# Tests for powerpc PIE endianness regressions
 readelfData=$(${READELF} -l ${SCRATCH}/no-rpath 2>&1)
 
 if [ "$(echo "$readelfData" | grep -c "PHDR")" != 1 ]; then

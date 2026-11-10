@@ -37,14 +37,12 @@ if test "$exitCode" != 46; then
     exit 1
 fi
 
-# Remove the libbar PATH from main using --shrink-rpath.
 "${PATCHELF}" --shrink-rpath "${SCRATCH}/main-scoped"
 if "${PATCHELF}" --print-rpath "${SCRATCH}/main-scoped" | grep /libsB; then
     echo "shrink failed"
     exit 1
 fi
 
-# And it should still run.
 exitCode=0
 (cd "${SCRATCH}" && ./main-scoped) || exitCode=$?
 

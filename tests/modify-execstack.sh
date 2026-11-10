@@ -12,9 +12,6 @@ cp libsimple-execstack.so "${SCRATCH}"/
 
 cd "${SCRATCH}"
 
-
-## simple
-
 cp simple backup
 
 if ! "${PATCHELF}" --print-execstack simple | grep -q 'execstack: -'; then
@@ -64,9 +61,6 @@ if ! diff simple backup; then
 	echo "[simple] change against backup after clear after set"
 	exit 1
 fi
-
-
-## simple-execstack
 
 cp simple-execstack backup
 
@@ -118,9 +112,6 @@ if ! diff simple-execstack backup; then
 	exit 1
 fi
 
-
-## libsimple.so
-
 cp libsimple.so backup
 
 if ! "${PATCHELF}" --print-execstack libsimple.so | grep -q 'execstack: -'; then
@@ -170,9 +161,6 @@ if ! diff libsimple.so backup; then
 	echo "[libsimple.so] change against backup after clear after set"
 	exit 1
 fi
-
-
-## libsimple-execstack.so
 
 cp libsimple-execstack.so backup
 

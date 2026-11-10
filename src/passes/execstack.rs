@@ -1,5 +1,3 @@
-//! `--print-execstack`, `--set-execstack`, `--clear-execstack`.
-
 use std::io::Write;
 
 use super::Pass;
@@ -47,7 +45,6 @@ impl Pass for Execstack {
                     align: 0x10,
                     ..Phdr::default()
                 };
-                // Reuse an unused slot if there is one; otherwise the table grows.
                 match img.phdrs.iter().position(|p| p.p_type == PT_NULL) {
                     Some(i) => img.phdrs[i] = header,
                     None => img.phdrs.push(header),

@@ -6,12 +6,10 @@ mkdir -p "${SCRATCH}"
 
 cp libtoomanystrtab.so "${SCRATCH}"/
 
-# Set a RUNPATH on the library
 "${PATCHELF}" --set-rpath "\$ORIGIN" "${SCRATCH}/libtoomanystrtab.so"
 
-# Check that patchelf is able to patch it again without crashing. Previously,
-# it will wrongly identify the lib as a static object because there was no
-# .dynamic section
+# The library has a second section named .shstrtab (too-many-strtab2.s).
+# Patching it a second time must work as well.
 exitCode=0
 ("${PATCHELF}" --set-rpath "\$ORIGIN" "${SCRATCH}/libtoomanystrtab.so") || exitCode=$?
 if test "$exitCode" != 0; then

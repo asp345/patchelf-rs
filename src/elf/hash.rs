@@ -1,5 +1,3 @@
-//! The GNU and System V symbol hash tables.
-
 use super::codec::Ctx;
 use super::consts::{EM_ALPHA, EM_S390};
 use crate::ensure;
@@ -56,6 +54,9 @@ impl GnuHeader {
     }
 }
 
+/// The highest symbol index a bucket points at, or `None` if the table
+/// hashes no symbols. GNU ld writes `symoffset` 1 into such a table, whatever
+/// the number of undefined symbols that precede the hashed ones.
 fn gnu_last_chain_start(ctx: Ctx, data: &[u8], off: u64, h: &GnuHeader) -> Result<Option<u32>> {
     let buckets = h.buckets_off(ctx, off);
     let mut last = 0u32;
@@ -85,8 +86,8 @@ pub fn gnu_symbol_count(ctx: Ctx, data: &[u8], off: u64) -> Result<Option<u64>> 
     }
 }
 
-/// Rewrite a GNU hash table in place. `hashes[i]` is the hash of symbol
-/// `symoffset + i`; symbols must already be ordered by bucket.
+/// `hashes[i]` is the hash of symbol `symoffset + i`; symbols must already
+/// be ordered by bucket.
 pub fn gnu_rewrite(ctx: Ctx, data: &mut [u8], off: u64, h: &GnuHeader, hashes: &[u32]) -> Result<()> {
     let bits = ctx.word() as u32 * 8;
     let mut bloom = vec![0u64; h.bloom_size as usize];
@@ -116,7 +117,6 @@ pub fn gnu_rewrite(ctx: Ctx, data: &mut [u8], off: u64, h: &GnuHeader, hashes: &
     Ok(())
 }
 
-/// Entry size of `.hash`: 8 bytes on 64-bit s390 and Alpha, 4 elsewhere.
 pub fn sysv_entry_size(ctx: Ctx, machine: u16) -> u64 {
     if ctx.is64 && (machine == EM_S390 || machine == EM_ALPHA) {
         8
@@ -141,7 +141,6 @@ fn write_entry(ctx: Ctx, data: &mut [u8], off: u64, ent: u64, v: u64) -> Result<
     }
 }
 
-/// `(nbucket, nchain)` of a System V hash table.
 pub fn sysv_header(ctx: Ctx, data: &[u8], off: u64, ent: u64) -> Result<(u64, u64)> {
     let nbucket = read_entry(ctx, data, off, ent)?;
     let nchain = read_entry(ctx, data, off + ent, ent)?;
@@ -154,7 +153,6 @@ pub fn sysv_header(ctx: Ctx, data: &[u8], off: u64, ent: u64) -> Result<(u64, u6
     Ok((nbucket, nchain))
 }
 
-/// Rewrite a System V hash table in place. `hashes[i]` is the hash of symbol `i`.
 pub fn sysv_rewrite(ctx: Ctx, data: &mut [u8], off: u64, ent: u64, hashes: &[u32]) -> Result<()> {
     let (nbucket, nchain) = sysv_header(ctx, data, off, ent)?;
     ensure!(hashes.len() as u64 == nchain, ".hash covers {nchain} symbols, expected {}", hashes.len());
