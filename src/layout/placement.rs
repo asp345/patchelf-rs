@@ -39,6 +39,10 @@ pub(super) fn evacuation(img: &Image, regions: &[Region], n: u64) -> Option<Vec<
         }
     }
     let covered = |off: u64, len: u64| chosen.iter().any(|&i| regions[i].contains(off, len));
+    let unused = |off: u64| covered(off, 1) || img.data.get(off as usize).is_none_or(|&b| b == 0);
+    if img.shdrs.is_empty() && !(old_end..need_end).all(unused) {
+        return None;
+    }
     for s in &img.shdrs {
         if s.has_file_data() && s.size > 0 && overlaps(s.offset, s.size) && !covered(s.offset, s.size) {
             return None;
@@ -124,11 +128,18 @@ pub(super) fn place_segment(img: &Image, file_end: u64, size: u64, align: u64, s
     }
 }
 
-/// The last `PT_LOAD`, if it holds nothing but movable regions and nothing
-/// but non-allocated data follows it, so it can be rebuilt from scratch.
-pub(super) fn reusable_tail(img: &Image, regions: &[Region]) -> Option<usize> {
-    let (li, l) = img.phdrs.iter().enumerate().filter(|(_, p)| p.p_type == PT_LOAD).max_by_key(|(_, p)| p.vaddr)?;
+/// The last `PT_LOAD` in the file, if it holds nothing but movable regions,
+/// nothing but non-allocated data follows it and `needed` bytes fit at its
+/// address before the next segment, so it can be rebuilt from scratch.
+pub(super) fn reusable_tail(img: &Image, regions: &[Region], needed: u64) -> Option<usize> {
+    let (li, l) = img.phdrs.iter().enumerate().filter(|(_, p)| p.p_type == PT_LOAD).max_by_key(|(_, p)| p.offset)?;
     if l.filesz == 0 || l.filesz != l.memsz || l.file_end() > img.data.len() as u64 {
+        return None;
+    }
+    let align = l.align.max(1);
+    let (lo, hi) = (align_down(l.vaddr, align), align_up(l.vaddr.checked_add(needed)?, align));
+    let overlaps = |p: &Phdr| lo < align_up(p.mem_end(), align) && align_down(p.vaddr, align) < hi;
+    if img.phdrs.iter().enumerate().any(|(i, p)| i != li && p.p_type == PT_LOAD && overlaps(p)) {
         return None;
     }
     let inside: Vec<&Region> = regions.iter().filter(|r| l.contains_offset(r.offset, r.size)).collect();
@@ -150,9 +161,6 @@ pub(super) fn reusable_tail(img: &Image, regions: &[Region]) -> Option<usize> {
         if p.file_end() > l.offset {
             return None;
         }
-    }
-    if img.phdrs.iter().any(|p| p.p_type == PT_LOAD && p.vaddr != l.vaddr && p.mem_end() > l.vaddr) {
-        return None;
     }
     let phoff = img.ehdr.phoff;
     if phoff + phsize > l.offset && !l.contains_offset(phoff, phsize) {
@@ -176,6 +184,22 @@ pub(super) fn reusable_tail(img: &Image, regions: &[Region]) -> Option<usize> {
     }
     if img.ehdr.shoff > l.offset && img.ehdr.shoff < l.file_end() {
         return None;
+    }
+    let mut described: Vec<(u64, u64)> = img
+        .shdrs
+        .iter()
+        .filter(|s| s.has_file_data() && s.size > 0)
+        .map(|s| (s.offset, s.offset.saturating_add(s.size)))
+        .collect();
+    described.push((img.ehdr.shoff, img.ehdr.shoff + img.orig_shnum as u64 * img.ctx.shdr_size() as u64));
+    described.sort_unstable();
+    let file_end = img.data.len() as u64;
+    let mut end = l.file_end();
+    for (start, stop) in described.into_iter().chain([(file_end, file_end)]) {
+        if start > end && img.data[end as usize..start.min(file_end) as usize].iter().any(|&b| b != 0) {
+            return None;
+        }
+        end = end.max(stop.min(file_end));
     }
     let in_l = |a: u64| a >= l.vaddr && a < l.mem_end();
     if in_l(img.ehdr.entry) {

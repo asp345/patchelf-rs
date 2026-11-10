@@ -6,7 +6,7 @@ use crate::elf::types::{Shdr, Sym};
 use crate::error::Result;
 use crate::image::Image;
 
-/// Add each moved section's address change to the symbols defined in it.
+/// Add each moved section's address change to the symbols that lie in it.
 pub(super) fn move_symbols(img: &mut Image, moves: &[(usize, u64)]) -> Result<()> {
     if moves.is_empty() {
         return Ok(());
@@ -26,7 +26,9 @@ pub(super) fn move_symbols(img: &mut Image, moves: &[(usize, u64)]) -> Result<()
             if sym.shndx == SHN_UNDEF || sym.shndx >= SHN_LORESERVE {
                 continue;
             }
-            if let Some(&(_, delta)) = moves.iter().find(|(si, _)| *si == usize::from(sym.shndx)) {
+            let Some(&(si, delta)) = moves.iter().find(|(si, _)| *si == usize::from(sym.shndx)) else { continue };
+            let section = &img.shdrs[si];
+            if sym.value >= section.addr && sym.value <= section.addr.saturating_add(section.size) {
                 sym.value = sym.value.wrapping_add(delta);
                 let bytes = sym.encode(ctx);
                 slice_mut(&mut img.data, off, bytes.len() as u64)?.copy_from_slice(&bytes);

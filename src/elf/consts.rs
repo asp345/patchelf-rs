@@ -47,6 +47,7 @@ pub const SHT_NOTE: u32 = 7;
 pub const SHT_NOBITS: u32 = 8;
 pub const SHT_REL: u32 = 9;
 pub const SHT_DYNSYM: u32 = 11;
+pub const SHT_GNU_VERNEED: u32 = 0x6fff_fffe;
 
 pub const SHF_ALLOC: u64 = 2;
 pub const SHF_INFO_LINK: u64 = 0x40;

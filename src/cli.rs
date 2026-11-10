@@ -154,7 +154,9 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
     };
     while let Some(arg) = args.next() {
         match bytes_of(&arg).as_slice() {
-            b"--set-interpreter" | b"--interpreter" => o.set_interpreter = Some(resolve(next(&mut args)?)?),
+            b"--set-interpreter" | b"--interpreter" => {
+                o.set_interpreter = Some(resolve(next(&mut args)?)?).filter(|path| !path.is_empty());
+            }
             b"--page-size" => {
                 let v = next(&mut args)?;
                 let size = v.to_str().and_then(|s| s.parse::<u64>().ok()).filter(|&s| s > 0 && s.is_power_of_two());

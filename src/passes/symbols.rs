@@ -1,13 +1,13 @@
 //! `--clear-symbol-version` and `--rename-dynamic-symbols`.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::io::Write;
 
 use super::{NameMap, Names, Pass};
 use crate::elf::consts::*;
 use crate::elf::hash::{self, GnuHeader};
 use crate::elf::types::Sym;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::image::{Image, SymTab};
 use crate::{bail, debug, log::show};
 
@@ -20,17 +20,23 @@ impl Pass for ClearVersion {
     fn run(&self, img: &mut Image, _: &mut dyn Write) -> Result<()> {
         let Some(t) = img.dynsym()? else { bail!("the file has no dynamic symbol table") };
         let Some(versym) = img.versym(&t)? else { bail!("the file has no symbol version table") };
+        let ctx = img.ctx;
+        let mut cleared = BTreeSet::new();
+        let mut used = BTreeSet::new();
         for i in 0..t.count {
+            let index = ctx.u16(&img.data, versym + 2 * i)? & 0x7fff;
             let name = img.string(u64::from(img.read_sym(&t, i)?.name))?;
             if self.0.contains(&name) {
                 debug!("clearing symbol version for {}", show(&name));
                 // Index 1 is the unversioned global definition.
-                let ctx = img.ctx;
                 ctx.put_u16(&mut img.data, versym + 2 * i, 1)?;
                 img.changed = true;
+                cleared.insert(index);
+            } else {
+                used.insert(index);
             }
         }
-        Ok(())
+        img.retain_version_needs(|_, index| used.contains(&index) || !cleared.contains(&index))
     }
 }
 
@@ -42,19 +48,23 @@ impl Pass for Rename {
     }
     fn run(&self, img: &mut Image, _: &mut dyn Write) -> Result<()> {
         let Some(t) = img.dynsym()? else { bail!("the file has no dynamic symbol table") };
-        let mut renamed = false;
+        let mut renames = Vec::new();
         for i in 0..t.count {
-            let mut sym = img.read_sym(&t, i)?;
+            let sym = img.read_sym(&t, i)?;
             let name = img.string(u64::from(sym.name))?;
             let Some(new) = self.0.get(&name) else { continue };
             debug!("renaming dynamic symbol {} to {}", show(&name), show(new));
-            img.release_string(u64::from(sym.name))?;
-            sym.name = u32::try_from(img.intern(new)?).unwrap_or(u32::MAX);
-            img.write_sym(&t, i, &sym)?;
-            renamed = true;
+            renames.push((i, sym, new.as_slice()));
         }
-        if !renamed {
+        if renames.is_empty() {
             return Ok(());
+        }
+        let names: Vec<&[u8]> = renames.iter().map(|r| r.2).collect();
+        let offsets = img.intern_all(&names)?;
+        for ((i, mut sym, _), off) in renames.into_iter().zip(offsets) {
+            img.release_string(u64::from(sym.name))?;
+            sym.name = u32::try_from(off).map_err(|_| Error::new("the dynamic string table is too large"))?;
+            img.write_sym(&t, i, &sym)?;
         }
         img.changed = true;
         rebuild_hash_tables(img, &t)
@@ -114,6 +124,9 @@ fn bucket_order(img: &Image, t: &SymTab, first: u64, nbuckets: u32) -> Result<(V
 fn rebuild_mips_xhash(img: &mut Image, t: &SymTab, off: u64) -> Result<()> {
     let ctx = img.ctx;
     let h = GnuHeader::read(ctx, &img.data, off)?;
+    if hash::gnu_is_empty(ctx, &img.data, off, &h)? {
+        return Ok(());
+    }
     let first = u64::from(h.symoffset);
     let n = t.count.saturating_sub(first);
     let xlat = off + 16 + u64::from(h.bloom_size) * ctx.word() as u64 + 4 * u64::from(h.nbuckets) + 4 * n;
@@ -142,7 +155,7 @@ fn rebuild_gnu_hash(img: &mut Image, t: &SymTab, off: u64) -> Result<()> {
     let ctx = img.ctx;
     let h = GnuHeader::read(ctx, &img.data, off)?;
     let first = u64::from(h.symoffset);
-    if first >= t.count {
+    if first >= t.count || hash::gnu_is_empty(ctx, &img.data, off, &h)? {
         return Ok(());
     }
     let syms: Vec<Sym> = (first..t.count).map(|i| img.read_sym(t, i)).collect::<Result<_>>()?;
@@ -195,6 +208,9 @@ fn renumber_relocations(img: &mut Image, remap: &dyn Fn(u64) -> u64) -> Result<(
     // DT_JMPREL often lies inside the DT_RELA range; renumber each entry once.
     let mut seen = HashSet::new();
     for (addr, size, ent) in tables {
+        if size == 0 {
+            continue;
+        }
         let base = img.map_addr(addr, size)?;
         for i in 0..size / ent {
             let info_off = base + i * ent + word;

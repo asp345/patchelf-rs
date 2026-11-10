@@ -169,11 +169,9 @@ fn tag_tables(img: &Image) -> Vec<(u64, u64, u64, u64)> {
         let size = (|| -> Result<u64> {
             let off = img.map_addr(addr, 16)?;
             let h = hash::GnuHeader::read(ctx, data, off)?;
-            let count = hash::gnu_symbol_count(ctx, data, off)?;
-            Ok(16
-                + u64::from(h.bloom_size) * word
-                + 4 * u64::from(h.nbuckets)
-                + 4 * count.saturating_sub(u64::from(h.symoffset)))
+            let chains =
+                hash::gnu_symbol_count(ctx, data, off)?.map_or(0, |n| n.saturating_sub(u64::from(h.symoffset)));
+            Ok(16 + u64::from(h.bloom_size) * word + 4 * u64::from(h.nbuckets) + 4 * chains)
         })();
         if let Ok(size) = size {
             out.push((DT_GNU_HASH, addr, size, word));
@@ -184,7 +182,11 @@ fn tag_tables(img: &Image) -> Vec<(u64, u64, u64, u64)> {
         let size = (|| -> Result<u64> {
             let off = img.map_addr(addr, 16)?;
             let h = hash::GnuHeader::read(ctx, data, off)?;
-            let n = t.count.saturating_sub(u64::from(h.symoffset));
+            let n = if hash::gnu_is_empty(ctx, data, off, &h)? {
+                0
+            } else {
+                t.count.saturating_sub(u64::from(h.symoffset))
+            };
             Ok(16 + u64::from(h.bloom_size) * word + 4 * u64::from(h.nbuckets) + 8 * n)
         })();
         if let Ok(size) = size {
