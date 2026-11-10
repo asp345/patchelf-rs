@@ -138,10 +138,6 @@ with another seed, or on more files.
 2. `nix develop` opens a shell with the Rust toolchain and the test
    dependencies.
 
-## Help and resources
-
-- Matrix: [#patchelf:nixos.org](https://matrix.to/#/#patchelf:nixos.org)
-
 ## Author
 
 Copyright 2004-2019 Eelco Dolstra <edolstra@gmail.com>.
