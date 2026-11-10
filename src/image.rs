@@ -11,7 +11,9 @@
 //! the way the dynamic loader finds it. Section headers are only updated to
 //! stay consistent; they are never needed to understand the file.
 
-use crate::elf::codec::{cstr, slice, Ctx};
+use std::collections::{HashMap, HashSet};
+
+use crate::elf::codec::{cstr, slice, slice_mut, Ctx};
 use crate::elf::consts::*;
 use crate::elf::types::{Dyn, Ehdr, Phdr, Shdr, Sym};
 use crate::elf::{self, hash, Elf};
@@ -88,6 +90,16 @@ impl StrTab {
 pub struct NewNote {
     pub section_name: &'static [u8],
     pub bytes: Vec<u8>,
+}
+
+struct VerNeed {
+    offset: u64,
+    aux: Vec<VerNaux>,
+}
+
+struct VerNaux {
+    offset: u64,
+    index: u16,
 }
 
 /// The dynamic symbol table.
@@ -286,9 +298,24 @@ impl Image {
         }
         if let Some(h) = dynamic.get(DT_GNU_HASH) {
             let off = self.map_addr(h, 16)?;
-            return hash::gnu_symbol_count(self.ctx, &self.data, off);
+            if let Some(n) = hash::gnu_symbol_count(self.ctx, &self.data, off)? {
+                return Ok(n);
+            }
+            return Ok((self.table_limit(addr) - addr) / entsize);
         }
         bail!("cannot determine the number of dynamic symbols")
+    }
+
+    fn table_limit(&self, addr: u64) -> u64 {
+        let starts = self.phdrs.iter().filter(|p| p.p_type != PT_LOAD).map(|p| p.vaddr);
+        let tables =
+            self.dynamic.iter().flat_map(|d| &d.entries).filter(|e| ADDRESS_TAGS.contains(&e.tag)).map(|e| e.val);
+        let segment_end = self
+            .phdrs
+            .iter()
+            .filter(|p| p.p_type == PT_LOAD && p.vaddr <= addr && addr < p.vaddr.saturating_add(p.filesz))
+            .map(|p| p.vaddr + p.filesz);
+        starts.chain(tables).filter(|&a| a > addr).chain(segment_end).min().unwrap_or(addr)
     }
 
     pub fn read_sym(&self, t: &SymTab, i: u64) -> Result<Sym> {
@@ -297,8 +324,7 @@ impl Image {
 
     pub fn write_sym(&mut self, t: &SymTab, i: u64, sym: &Sym) -> Result<()> {
         let bytes = sym.encode(self.ctx);
-        crate::elf::codec::slice_mut(&mut self.data, t.offset + i * t.entsize, bytes.len() as u64)?
-            .copy_from_slice(&bytes);
+        slice_mut(&mut self.data, t.offset + i * t.entsize, bytes.len() as u64)?.copy_from_slice(&bytes);
         Ok(())
     }
 
@@ -316,26 +342,9 @@ impl Image {
         let mut fields = Vec::new();
         let Some(dynamic) = &self.dynamic else { return Ok(fields) };
         let ctx = self.ctx;
-        if let (Some(addr), Some(num)) = (dynamic.get(DT_VERNEED), dynamic.get(DT_VERNEEDNUM)) {
-            let mut off = self.map_addr(addr, 16).map_err(|e| e.context("locating DT_VERNEED"))?;
-            for _ in 0..num {
-                let cnt = ctx.u16(&self.data, off + 2)?;
-                fields.push((off + 4, true));
-                let mut aux = off + u64::from(ctx.u32(&self.data, off + 8)?);
-                for _ in 0..cnt {
-                    fields.push((aux + 8, false));
-                    let next = ctx.u32(&self.data, aux + 12)?;
-                    if next == 0 {
-                        break;
-                    }
-                    aux += u64::from(next);
-                }
-                let next = ctx.u32(&self.data, off + 12)?;
-                if next == 0 {
-                    break;
-                }
-                off += u64::from(next);
-            }
+        for need in self.version_needs()? {
+            fields.push((need.offset + 4, true));
+            fields.extend(need.aux.iter().map(|aux| (aux.offset + 8, false)));
         }
         if let (Some(addr), Some(num)) = (dynamic.get(DT_VERDEF), dynamic.get(DT_VERDEFNUM)) {
             let mut off = self.map_addr(addr, 20).map_err(|e| e.context("locating DT_VERDEF"))?;
@@ -360,6 +369,122 @@ impl Image {
         Ok(fields)
     }
 
+    fn version_needs(&self) -> Result<Vec<VerNeed>> {
+        let mut needs = Vec::new();
+        let Some(dynamic) = &self.dynamic else { return Ok(needs) };
+        let (Some(addr), Some(num)) = (dynamic.get(DT_VERNEED), dynamic.get(DT_VERNEEDNUM)) else { return Ok(needs) };
+        let ctx = self.ctx;
+        let mut off = self.map_addr(addr, 16).map_err(|e| e.context("locating DT_VERNEED"))?;
+        for _ in 0..num {
+            let cnt = ctx.u16(&self.data, off + 2)?;
+            let mut aux = Vec::new();
+            let mut at = off + u64::from(ctx.u32(&self.data, off + 8)?);
+            for _ in 0..cnt {
+                let next = ctx.u32(&self.data, at + 12)?;
+                aux.push(VerNaux { offset: at, index: ctx.u16(&self.data, at + 6)? });
+                if next == 0 {
+                    break;
+                }
+                at += u64::from(next);
+            }
+            let next = ctx.u32(&self.data, off + 12)?;
+            needs.push(VerNeed { offset: off, aux });
+            if next == 0 {
+                break;
+            }
+            off += u64::from(next);
+        }
+        Ok(needs)
+    }
+
+    pub fn retain_version_needs(&mut self, mut keep: impl FnMut(&[u8], u16) -> bool) -> Result<()> {
+        let needs = self.version_needs()?;
+        let ctx = self.ctx;
+        let mut dropped = Vec::new();
+        let mut released = Vec::new();
+        let mut kept: Vec<(u64, Vec<u64>)> = Vec::new();
+        for need in &needs {
+            let file_off = u64::from(ctx.u32(&self.data, need.offset + 4)?);
+            let file = self.string(file_off)?;
+            let mut staying = Vec::new();
+            for aux in &need.aux {
+                if keep(&file, aux.index) {
+                    staying.push(aux.offset);
+                } else {
+                    dropped.push(aux.index);
+                    released.push(u64::from(ctx.u32(&self.data, aux.offset + 8)?));
+                }
+            }
+            if staying.is_empty() {
+                released.push(file_off);
+            } else {
+                kept.push((need.offset, staying));
+            }
+        }
+        if dropped.is_empty() {
+            return Ok(());
+        }
+        debug!("dropping {} version requirement(s)", dropped.len());
+
+        let table = needs[0].offset;
+        if let Some(first) = kept.first_mut() {
+            let record = slice(&self.data, first.0, 16)?.to_vec();
+            slice_mut(&mut self.data, table, 16)?.copy_from_slice(&record);
+            first.0 = table;
+        }
+        let forward = |to: u64, from: u64| {
+            to.checked_sub(from)
+                .and_then(|d| u32::try_from(d).ok())
+                .ok_or_else(|| Error::new("version requirements are not in ascending order"))
+        };
+        let mut end = table;
+        for (i, (need, aux)) in kept.iter().enumerate() {
+            let next = kept.get(i + 1).map_or(Ok(0), |n| forward(n.0, *need))?;
+            ctx.put_u16(&mut self.data, need + 2, aux.len() as u16)?;
+            ctx.put_u32(&mut self.data, need + 8, forward(aux[0], *need)?)?;
+            ctx.put_u32(&mut self.data, need + 12, next)?;
+            for (j, at) in aux.iter().enumerate() {
+                let next = aux.get(j + 1).map_or(Ok(0), |n| forward(*n, *at))?;
+                ctx.put_u32(&mut self.data, at + 12, next)?;
+                end = end.max(at + 16);
+            }
+            end = end.max(need + 16);
+        }
+
+        let count = kept.len() as u64;
+        let dynamic = self.dynamic_mut()?;
+        let addr = dynamic.get(DT_VERNEED);
+        if count == 0 {
+            dynamic.entries.retain(|e| e.tag != DT_VERNEED && e.tag != DT_VERNEEDNUM);
+        }
+        for e in dynamic.entries.iter_mut().filter(|e| e.tag == DT_VERNEEDNUM) {
+            e.val = count;
+        }
+        dynamic.dirty = true;
+        for s in self.shdrs.iter_mut().filter(|s| s.sh_type == SHT_GNU_VERNEED && Some(s.addr) == addr) {
+            s.info = count as u32;
+            if count > 0 {
+                s.size = end - table;
+            }
+        }
+
+        if let Some(t) = self.dynsym()? {
+            if let Some(versym) = self.versym(&t)? {
+                for i in 0..t.count {
+                    let index = ctx.u16(&self.data, versym + 2 * i)? & 0x7fff;
+                    if dropped.contains(&index) {
+                        ctx.put_u16(&mut self.data, versym + 2 * i, 1)?;
+                    }
+                }
+            }
+        }
+        for off in released {
+            self.release_string(off)?;
+        }
+        self.changed = true;
+        Ok(())
+    }
+
     // ----- strings -----
 
     /// Every known reference into the dynamic string table.
@@ -378,11 +503,17 @@ impl Image {
         Ok(refs)
     }
 
-    /// Bytes of the string table covered by some reference.
-    fn live_bytes(&self) -> Result<Vec<bool>> {
+    /// Bytes of the string table covered by some reference, leaving out one
+    /// reference for each offset in `ignored`.
+    fn live_bytes(&self, ignored: &[u64]) -> Result<Vec<bool>> {
         let strtab = self.dynstr()?;
         let mut live = vec![false; strtab.bytes.len()];
+        let mut ignored = ignored.to_vec();
         for r in self.string_refs()? {
+            if let Some(i) = ignored.iter().position(|&off| off == r) {
+                ignored.swap_remove(i);
+                continue;
+            }
             let Ok(mut i) = usize::try_from(r) else { continue };
             while i < live.len() && !live[i] {
                 live[i] = true;
@@ -404,13 +535,18 @@ impl Image {
     }
 
     /// Return an offset at which `s` can be referenced, adding it if needed.
-    pub fn intern(&mut self, s: &[u8]) -> Result<u64> {
+    /// The caller redirects the references that hold the offsets in
+    /// `replaced` to the result, and does so before the next call.
+    pub fn intern(&mut self, s: &[u8], replaced: &[u64]) -> Result<u64> {
         ensure!(!s.contains(&0), "string contains a NUL byte");
+        for &off in replaced {
+            self.release_string(off)?;
+        }
         if let Some(off) = self.dynstr()?.find(s) {
             return Ok(off as u64);
         }
         // Reuse the space of a released string nothing points into any more.
-        let live = self.live_bytes()?;
+        let live = self.live_bytes(replaced)?;
         let strtab = self.dynstr.as_mut().unwrap();
         strtab.dirty = true;
         for &(start, nul) in &strtab.released {
@@ -426,12 +562,41 @@ impl Image {
         Ok(off as u64)
     }
 
+    pub fn intern_all(&mut self, strings: &[&[u8]]) -> Result<Vec<u64>> {
+        self.dynstr()?;
+        let strtab = self.dynstr.as_mut().unwrap();
+        let wanted: HashSet<&[u8]> = strings.iter().copied().collect();
+        let mut offsets: HashMap<&[u8], u64> = HashMap::new();
+        let mut start = 0;
+        for (i, &b) in strtab.bytes.iter().enumerate() {
+            if b == 0 {
+                if let Some(&s) = wanted.get(&strtab.bytes[start..i]) {
+                    offsets.entry(s).or_insert(start as u64);
+                }
+                start = i + 1;
+            }
+        }
+        let mut result = Vec::with_capacity(strings.len());
+        for &s in strings {
+            ensure!(!s.contains(&0), "string contains a NUL byte");
+            let off = *offsets.entry(s).or_insert_with(|| {
+                let off = strtab.bytes.len() as u64;
+                strtab.bytes.extend_from_slice(s);
+                strtab.bytes.push(0);
+                strtab.dirty = true;
+                off
+            });
+            result.push(off);
+        }
+        Ok(result)
+    }
+
     /// Overwrite released strings that nothing references any more.
     pub fn scrub_released_strings(&mut self) -> Result<()> {
         if self.dynstr.as_ref().is_none_or(|s| s.released.is_empty()) {
             return Ok(());
         }
-        let live = self.live_bytes()?;
+        let live = self.live_bytes(&[])?;
         let strtab = self.dynstr.as_mut().unwrap();
         for &(start, nul) in &strtab.released {
             for (byte, &is_live) in strtab.bytes[start..nul].iter_mut().zip(&live[start..nul]) {

@@ -95,13 +95,13 @@ impl Pass for Modify {
         rescache::remove(img)?;
         debug!("new rpath is '{}'", show(&new));
 
-        // Release the old string first, so a shorter path can reuse its space.
-        let olds: Vec<u64> = entries(img)?.iter().map(|&i| img.dynamic.as_ref().unwrap().entries[i].val).collect();
-        for off in olds {
-            img.release_string(off)?;
-        }
-        let off = img.intern(&new)?;
         let positions = entries(img)?;
+        if positions.is_empty() && new.is_empty() {
+            return Ok(());
+        }
+        let dynamic = img.dynamic()?;
+        let olds: Vec<u64> = positions.iter().map(|&i| dynamic.entries[i].val).collect();
+        let off = img.intern(&new, &olds)?;
         let force = self.force_rpath;
         let dynamic = img.dynamic_mut()?;
         if positions.is_empty() {
@@ -132,10 +132,11 @@ impl Modify {
                 debug!("converting DT_RUNPATH to DT_RPATH");
                 dynamic.entries[i].tag = DT_RPATH;
             }
-            (true, Some(_), Some(i)) => {
+            (true, Some(rpath), Some(runpath)) => {
                 // The loader ignores DT_RPATH while DT_RUNPATH is present.
-                debug!("removing DT_RUNPATH in favour of DT_RPATH");
-                let val = dynamic.entries.remove(i).val;
+                debug!("replacing DT_RPATH with the DT_RUNPATH entry");
+                dynamic.entries[runpath].tag = DT_RPATH;
+                let val = dynamic.entries.remove(rpath).val;
                 img.release_string(val)?;
                 img.dynamic_mut()?.dirty = true;
                 img.changed = true;

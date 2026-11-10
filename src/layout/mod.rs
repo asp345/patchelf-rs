@@ -34,6 +34,8 @@ use headers::{encode_section_counts, move_symbols};
 use placement::{evacuation, place_segment, reusable_tail, segment_alignment};
 use regions::{collect_regions, Content, Fate, Ref, Region};
 
+const GAP_BEFORE_NESTED_HEADERS: u64 = 8;
+
 pub struct Config {
     /// Alignment for the new segment (`--page-size`).
     pub page_size: Option<u64>,
@@ -74,6 +76,19 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         }
     }
 
+    let moved_size = |img: &Image, r: &Region| -> u64 {
+        match r.content {
+            Content::Interp => img.interp.as_ref().unwrap().value.len() as u64 + 1,
+            Content::DynStr => img.dynstr.as_ref().unwrap().bytes.len() as u64,
+            Content::Dynamic => (img.dynamic.as_ref().unwrap().entries.len() as u64 + 1) * ctx.dyn_size() as u64,
+            Content::Raw => r.size,
+        }
+    };
+    let largest_segment = GAP_BEFORE_NESTED_HEADERS
+        + (img.phdrs.len() + img.new_notes.len() + 1) as u64 * phent
+        + regions.iter().filter(|r| r.movable).map(|r| moved_size(&img, r) + r.align).sum::<u64>()
+        + img.new_notes.iter().map(|n| n.bytes.len() as u64 + 4).sum::<u64>();
+
     // ---- decide what moves, and where the program headers go ----
     let mut pht_moves = false;
     let mut reuse: Option<usize> = None;
@@ -82,7 +97,7 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         let need_segment = pht_moves || !img.new_notes.is_empty() || regions.iter().any(|r| r.fate == Fate::Move);
         if need_segment && !reuse_checked {
             reuse_checked = true;
-            if let Some(li) = reusable_tail(&img, &regions) {
+            if let Some(li) = reusable_tail(&img, &regions, largest_segment) {
                 let l = img.phdrs[li].clone();
                 debug!("rebuilding the segment at file offset {:#x} instead of adding one", l.offset);
                 for r in regions.iter_mut().filter(|r| l.contains_offset(r.offset, r.size)) {
@@ -117,15 +132,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     };
     let need_segment = pht_moves || !img.new_notes.is_empty() || regions.iter().any(|r| r.fate == Fate::Move);
 
-    let moved_size = |img: &Image, r: &Region| -> u64 {
-        match r.content {
-            Content::Interp => img.interp.as_ref().unwrap().value.len() as u64 + 1,
-            Content::DynStr => img.dynstr.as_ref().unwrap().bytes.len() as u64,
-            Content::Dynamic => (img.dynamic.as_ref().unwrap().entries.len() as u64 + 1) * ctx.dyn_size() as u64,
-            Content::Raw => r.size,
-        }
-    };
-
     // ---- place the new segment ----
     let sht_size = img.orig_shnum as u64 * ctx.shdr_size() as u64;
     let sht_is_last = img.orig_shnum > 0 && img.ehdr.shoff + sht_size == img.data.len() as u64;
@@ -154,13 +160,16 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
             items.push((Item::Note(i), n.bytes.len() as u64, 4, None));
         }
         let max_align = items.iter().map(|it| it.2).max().unwrap_or(1).min(4096);
-        let upper_bound: u64 = items.iter().map(|it| it.1 + it.2).sum();
-        let align = segment_alignment(&img, cfg);
-        let (seg_off, seg_vaddr) = match reuse {
-            Some(li) => (img.phdrs[li].offset, img.phdrs[li].vaddr),
-            None => place_segment(&img, truncate_at, upper_bound, align, max_align)?,
+        let upper_bound: u64 = GAP_BEFORE_NESTED_HEADERS + items.iter().map(|it| it.1 + it.2).sum::<u64>();
+        let (seg_off, seg_vaddr, align) = match reuse {
+            Some(li) => (img.phdrs[li].offset, img.phdrs[li].vaddr, img.phdrs[li].align),
+            None => {
+                let align = segment_alignment(&img, cfg);
+                let (off, vaddr) = place_segment(&img, truncate_at, upper_bound, align, max_align)?;
+                (off, vaddr, align)
+            }
         };
-        let mut cursor = seg_off;
+        let mut cursor = seg_off + GAP_BEFORE_NESTED_HEADERS;
         for (item, size, a, congruent) in items {
             let a = a.max(1);
             cursor = match congruent {

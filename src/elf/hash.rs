@@ -56,23 +56,30 @@ impl GnuHeader {
     }
 }
 
-/// Number of dynamic symbols, derived from a GNU hash table at `off`.
-pub fn gnu_symbol_count(ctx: Ctx, data: &[u8], off: u64) -> Result<u64> {
-    let h = GnuHeader::read(ctx, data, off)?;
+fn gnu_last_chain_start(ctx: Ctx, data: &[u8], off: u64, h: &GnuHeader) -> Result<Option<u32>> {
     let buckets = h.buckets_off(ctx, off);
     let mut last = 0u32;
     for i in 0..u64::from(h.nbuckets) {
         last = last.max(ctx.u32(data, buckets + 4 * i)?);
     }
-    if last < h.symoffset {
-        return Ok(u64::from(h.symoffset));
-    }
+    Ok(Some(last).filter(|&l| l >= h.symoffset && l > 0))
+}
+
+pub fn gnu_is_empty(ctx: Ctx, data: &[u8], off: u64, h: &GnuHeader) -> Result<bool> {
+    Ok(gnu_last_chain_start(ctx, data, off, h)?.is_none())
+}
+
+/// Number of dynamic symbols, derived from a GNU hash table at `off`, or
+/// `None` if the table hashes no symbols.
+pub fn gnu_symbol_count(ctx: Ctx, data: &[u8], off: u64) -> Result<Option<u64>> {
+    let h = GnuHeader::read(ctx, data, off)?;
+    let Some(last) = gnu_last_chain_start(ctx, data, off, &h)? else { return Ok(None) };
     let chains = h.chains_off(ctx, off);
     let mut idx = u64::from(last);
     loop {
         let v = ctx.u32(data, chains + 4 * (idx - u64::from(h.symoffset)))?;
         if v & 1 != 0 {
-            return Ok(idx + 1);
+            return Ok(Some(idx + 1));
         }
         idx += 1;
     }

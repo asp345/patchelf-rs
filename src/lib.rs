@@ -36,10 +36,10 @@ fn patch_file(opts: &Options, file: &Path) -> Result<()> {
     let output = patch_bytes(opts, &input, &mut stdout.lock())?;
     let target = opts.output.as_deref().unwrap_or(file);
     match output {
-        Some(bytes) => io::write(target, &bytes, file),
+        Some(bytes) => io::write(target, &bytes),
         None if opts.output.is_some() => {
             debug!("not modified, but --output was given");
-            io::write(target, &input, file)
+            io::write(target, &input)
         }
         None => Ok(()),
     }

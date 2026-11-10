@@ -56,10 +56,9 @@ impl Pass for Set {
                 debug!("current and proposed new SONAMEs are equal");
                 return Ok(());
             }
-            img.release_string(off)?;
         }
         debug!("new SONAME is '{}'", show(&self.0));
-        let off = img.intern(&self.0)?;
+        let off = img.intern(&self.0, old.as_slice())?;
         let dynamic = img.dynamic_mut()?;
         match dynamic.position(DT_SONAME) {
             Some(i) => dynamic.entries[i].val = off,

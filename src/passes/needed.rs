@@ -55,6 +55,7 @@ impl Pass for Remove {
         let dynamic = img.dynamic_mut()?;
         dynamic.entries = kept;
         dynamic.dirty = true;
+        img.retain_version_needs(|file, _| !self.0.contains(file))?;
         for off in removed {
             img.release_string(off)?;
         }
@@ -81,8 +82,7 @@ impl Pass for Replace {
             match self.0.get(&name) {
                 Some(new) if *new != name => {
                     debug!("replacing DT_NEEDED entry '{}' with '{}'", show(&name), show(new));
-                    img.release_string(d.val)?;
-                    let off = img.intern(new)?;
+                    let off = img.intern(new, &[d.val])?;
                     let dynamic = img.dynamic_mut()?;
                     dynamic.entries[i].val = off;
                     dynamic.dirty = true;
@@ -101,8 +101,7 @@ impl Pass for Replace {
             let name = img.string(off)?;
             if let Some(new) = self.0.get(&name).filter(|new| **new != name) {
                 debug!("replacing version requirement file '{}' with '{}'", show(&name), show(new));
-                img.release_string(off)?;
-                let new_off = img.intern(new)?;
+                let new_off = img.intern(new, &[off])?;
                 let ctx = img.ctx;
                 ctx.put_u32(&mut img.data, field, new_off as u32)?;
                 replaced = true;
@@ -125,22 +124,20 @@ impl Pass for Add {
     }
     fn run(&self, img: &mut Image, _: &mut dyn Write) -> Result<()> {
         let existing = img.dynamic_strings(DT_NEEDED)?;
-        let mut offsets = Vec::new();
-        for lib in &self.0 {
+        let mut added = false;
+        // New entries go first, in sorted order.
+        for lib in self.0.iter().rev() {
             if existing.contains(lib) {
                 debug!("'{}' is already a DT_NEEDED entry", show(lib));
                 continue;
             }
             debug!("adding DT_NEEDED entry '{}'", show(lib));
-            offsets.push(img.intern(lib)?);
+            let off = img.intern(lib, &[])?;
+            img.dynamic_mut()?.insert_front(DT_NEEDED, off);
+            added = true;
         }
-        if offsets.is_empty() {
+        if !added {
             return Ok(());
-        }
-        let dynamic = img.dynamic_mut()?;
-        // New entries go first, in sorted order.
-        for off in offsets.into_iter().rev() {
-            dynamic.insert_front(DT_NEEDED, off);
         }
         img.changed = true;
         rescache::remove(img)
