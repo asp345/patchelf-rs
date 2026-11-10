@@ -1,21 +1,15 @@
 #! /bin/sh -e
 # Regression test: DT_VERDEF must follow .gnu.version_d when it is relocated.
 #
-# rewriteHeaders() updates DT_VERSYM and DT_VERNEED after moving sections but
-# used to leave DT_VERDEF at the pre-relocation address. glibc then walks a
-# stale verdef chain in _dl_check_map_versions and the process can die before
-# main(). See https://github.com/NixOS/patchelf/issues/664.
+# With DT_VERDEF left at the old address, glibc walks a stale verdef chain in
+# _dl_check_map_versions and the process can die before main(). See
+# https://github.com/NixOS/patchelf/issues/664.
 #
 # Reproducing needs an object that DEFINES symbol versions (so it has
 # .gnu.version_d at all) and a layout in which patchelf has to move that
-# section. The existing tests only ever patch objects that merely *require*
-# versions, i.e. .gnu.version_r, which was already handled.
-#
-# Whether .gnu.version_d ends up in the way is a property of the linker's
-# section ordering, not of its name, so probe for the layout rather than
-# hardcoding a linker: lld puts .dynstr after the .gnu.version* sections,
-# GNU ld and gold put it before. If no available linker produces a build
-# where the section actually moves, there is nothing to assert: skip.
+# section. Whether it has to depends on the linker's section ordering, so
+# every available linker is tried. If none produces a build where the section
+# actually moves, there is nothing to assert: skip.
 
 PATCHELF=${PATCHELF:?}
 READELF=${READELF:-readelf}
@@ -35,8 +29,8 @@ cat > "${SCRATCH}/vexe.map" <<'EOF'
 MYAPP_1.0 { global: exported_api; local: *; };
 EOF
 
-# Long enough that the rpath cannot be edited in place: .dynstr grows, the
-# dynamic cluster is relocated, and .gnu.version_d is evicted with it.
+# Long enough that the rpath cannot be edited in place: .dynstr grows and
+# tables have to move.
 LONG=$(printf '%0200d' 0 | tr 0 r)
 
 # readelf pads the section address but not the dynamic tag value, so these
@@ -62,7 +56,7 @@ for ld in default lld mold bfd gold; do
 
     exe="${SCRATCH}/vexe-$ld"
     # -rdynamic + a version script is what gives an EXECUTABLE its own
-    # .gnu.version_d; non-PIE selects the rewriteSectionsExecutable() path.
+    # .gnu.version_d.
     # shellcheck disable=SC2086 # $ldflag is one optional word, not a path
     ${CC} -O0 -no-pie -fno-pie $ldflag -rdynamic \
         -Wl,--version-script="${SCRATCH}/vexe.map" \

@@ -71,7 +71,7 @@ pub(super) fn collect_regions(img: &Image) -> Vec<Region> {
         add(Content::Interp, i.loc.offset, i.loc.addr, i.loc.size, 1, vec![Ref::Phdr(pi)]);
     }
     for (pi, p) in img.phdrs.iter().enumerate().filter(|(_, p)| p.p_type == PT_MIPS_ABIFLAGS && p.filesz > 0) {
-        if img.ehdr.machine == crate::elf::consts::EM_MIPS {
+        if img.ehdr.machine == EM_MIPS {
             add(Content::Raw, p.offset, p.vaddr, p.filesz, 8, vec![Ref::Phdr(pi)]);
         }
     }
@@ -158,7 +158,7 @@ pub(super) fn collect_regions(img: &Image) -> Vec<Region> {
 }
 
 /// `(tag, address, size, alignment)` of each table the dynamic section points at.
-pub(super) fn tag_tables(img: &Image) -> Vec<(u64, u64, u64, u64)> {
+fn tag_tables(img: &Image) -> Vec<(u64, u64, u64, u64)> {
     let mut out = Vec::new();
     let Some(d) = &img.dynamic else { return out };
     let ctx = img.ctx;

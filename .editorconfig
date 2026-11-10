@@ -17,7 +17,7 @@ indent_style = space
 indent_size = 2
 
 # Match Rust/C/shell, set indent to spaces with width of four
-[*.{rs,c,h,sh}]
+[*.{rs,c,sh}]
 indent_style = space
 indent_size = 4
 

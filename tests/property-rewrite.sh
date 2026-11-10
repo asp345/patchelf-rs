@@ -66,8 +66,8 @@ cat > "$WORK/dep.map" <<'EOF'
 LIBDEP_1.0 { global: dep_value; local: *; };
 EOF
 # The address table makes relative relocations.
-# With -z pack-relative-relocs they become a DT_RELR/.relr.dyn section.
-# patchelf has no RELR-specific code, so it must survive a generic relocate.
+# With -z pack-relative-relocs they become a DT_RELR/.relr.dyn section,
+# which patchelf must keep intact.
 cat > "$WORK/main.c" <<'EOF'
 #include <stdio.h>
 int dep_value(void);

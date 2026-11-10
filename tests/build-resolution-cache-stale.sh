@@ -1,7 +1,7 @@
 #! /bin/sh -e
 # Rebuilding when a note is already present but does not match the freshly
 # resolved descriptor must fail loudly. The error must say the note is already
-# present and must not carry a stale strerror suffix from the access() probes.
+# present, without the system error of a failed directory or library probe.
 SCRATCH=scratch/$(basename "$0" .sh)
 READELF=${READELF:-readelf}
 OBJCOPY=${OBJCOPY:-objcopy}
@@ -45,7 +45,7 @@ expect_stale_failure() {
     ec=$?
     set -e
     echo "$err"
-    if [ "$ec" = 139 ] || [ "$ec" = 134 ]; then
+    if [ "$ec" -ge 128 ] || echo "$err" | grep -q panicked; then
         echo "FAIL: ${label}: patchelf crashed (exit $ec)"
         failures=$((failures + 1))
         return
@@ -60,7 +60,7 @@ expect_stale_failure() {
         failures=$((failures + 1))
     fi
     if echo "$err" | grep -q "No such file or directory"; then
-        echo "FAIL: ${label}: error message carries a stale strerror suffix"
+        echo "FAIL: ${label}: error message carries an unrelated system error"
         failures=$((failures + 1))
     fi
 }

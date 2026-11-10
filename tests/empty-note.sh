@@ -6,7 +6,6 @@ rm -rf "${SCRATCH}"
 mkdir -p "${SCRATCH}"
 cp "$(dirname "$(readlink -f "$0")")/empty-note" "${SCRATCH}/"
 
-# Running --set-interpreter on this binary should not produce the following
-# error:
-# patchelf: cannot normalize PT_NOTE segment: non-contiguous SHT_NOTE sections
+# One of this binary's PT_NOTE segments is too small to hold a note.
+# --set-interpreter must accept it.
 "${PATCHELF}" --set-interpreter ld-linux-x86-64.so.2 "${SCRATCH}/empty-note"

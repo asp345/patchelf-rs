@@ -16,7 +16,6 @@ JOBS ?= $(shell nproc 2>/dev/null || echo 4)
 
 export PATCHELF READELF OBJDUMP OBJCOPY STRIP NM STRINGS
 export PATCHELF_DEBUG = 1
-export srcdir = .
 # Keep the Nix compiler wrappers from adding run paths of their own.
 export NIX_DONT_SET_RPATH = 1
 export NIX_LDFLAGS =
@@ -90,9 +89,9 @@ libbig-dynstr.so: big-dynstr.c
 libbig-dynstr.debug: libbig-dynstr.so
 	$(STRIP) --only-keep-debug $< -o $@
 phdr-corruption.so: void.c phdr-corruption.ld
-	$(CC) -nostdlib -shared -Wl,-T$(srcdir)/phdr-corruption.ld -o $@ void.c
+	$(CC) -nostdlib -shared -Wl,-Tphdr-corruption.ld -o $@ void.c
 pht-collision.so: pht-collision.c pht-collision.ld
-	$(CC) -nostdlib -shared -Wl,-T$(srcdir)/pht-collision.ld -o $@ pht-collision.c
+	$(CC) -nostdlib -shared -Wl,-Tpht-collision.ld -o $@ pht-collision.c
 
 # ---- programs ----
 simple: simple.c
@@ -122,13 +121,13 @@ too-many-strtab: too-many-strtab.c too-many-strtab2.s
 no-rpath: no-rpath.c
 	$(CC) -o $@ $<
 contiguous-note-sections: contiguous-note-sections.s contiguous-note-sections.ld
-	$(CC) -pie -nostdlib -T $(srcdir)/contiguous-note-sections.ld -o $@ contiguous-note-sections.s
+	$(CC) -pie -nostdlib -T contiguous-note-sections.ld -o $@ contiguous-note-sections.s
 many-syms-main: many-syms-main.c libmany-syms.so
 	$(CC) -pie -fPIE $(LOCAL) -o $@ $< -lmany-syms
 many-syms-no-pie: many-syms-main.c libmany-syms.so
 	$(CC) -fno-pie $(LOCAL) -no-pie -Wl,-z,noseparate-code -Wl,--hash-style=both -Wl,-rpath,/nonexistent -o $@ $< -lmany-syms
 notes-after-interp: notes-after-interp.c notes-after-interp.ld
-	$(CC) -fno-pie $(LOCAL) -no-pie -Wl,-T,$(srcdir)/notes-after-interp.ld -o $@ notes-after-interp.c
+	$(CC) -fno-pie $(LOCAL) -no-pie -Wl,-T,notes-after-interp.ld -o $@ notes-after-interp.c
 
 clean:
 	$(RM) -r scratch

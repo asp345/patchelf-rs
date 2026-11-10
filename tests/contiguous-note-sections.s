@@ -1,6 +1,6 @@
 /*
- * Testcase for error:
- * patchelf: cannot normalize PT_NOTE segment: non-contiguous SHT_NOTE sections
+ * Two note sections with different alignments, which
+ * contiguous-note-sections.ld puts into one PT_NOTE segment.
  */
 .section ".note.my-section0", "a", %note
     .align 4

@@ -7,7 +7,6 @@ mkdir -p "${SCRATCH}"
 
 cp contiguous-note-sections "${SCRATCH}/"
 
-# Running --set-interpreter on this binary should not produce the following
-# error:
-# patchelf: cannot normalize PT_NOTE segment: non-contiguous SHT_NOTE sections
+# Two note sections with different alignments share one PT_NOTE segment.
+# --set-interpreter must accept this binary.
 "${PATCHELF}" --set-interpreter ld-linux-x86-64.so.2 "${SCRATCH}/contiguous-note-sections"

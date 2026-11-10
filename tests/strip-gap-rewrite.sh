@@ -22,10 +22,8 @@ for pageSize in 8192 65536; do
         exit 1
     fi
 
-    # With a large virtual gap, growth must still reserve enough file space
-    # for a replacement that needs more than one additional page. This also
-    # passes on master, but guards against ignoring file growth when reusing
-    # the header LOAD introduced by this fix.
+    # A later, larger run path must still get enough file space after strip
+    # removed the padding.
     size=1600
     if test "${pageSize}" -eq 65536; then
         size=16000

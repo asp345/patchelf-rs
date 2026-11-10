@@ -22,7 +22,7 @@ if test "$(uname -m)" = x86_64 && test "$(uname)" = Linux; then
     rm -rf "${SCRATCH}"
     mkdir -p "${SCRATCH}"
 
-    cp "${srcdir:?}/${EXEC_NAME}" "${SCRATCH}/"
+    cp "${EXEC_NAME}" "${SCRATCH}/"
     cd "${SCRATCH}"
 
     "${PATCHELF}" --force-rpath --remove-rpath --output modified1 "${EXEC_NAME}"

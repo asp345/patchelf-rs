@@ -22,7 +22,8 @@ rustPlatform.buildRustPackage {
 
   # The shell test suite builds native programs and runs them, so it only
   # works when the build machine can run the result.
-  doInstallCheck = stdenv.buildPlatform.canExecute stdenv.hostPlatform && !stdenv.hostPlatform.isWindows;
+  doInstallCheck =
+    stdenv.buildPlatform.canExecute stdenv.hostPlatform && !stdenv.hostPlatform.isWindows;
   installCheckPhase = ''
     runHook preInstallCheck
     make -C tests check PATCHELF=$out/bin/patchelf

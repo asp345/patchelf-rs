@@ -4,9 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::os::{bytes_of, path_of};
-
 use crate::error::{Error, Result};
+use crate::os::{bytes_of, path_of};
 use crate::{bail, ensure};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

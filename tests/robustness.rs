@@ -26,16 +26,11 @@ impl Rng {
 
 fn fixtures() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let mut files = Vec::new();
-    for dir in ["no-rpath-prebuild", "invalid-elf", "endianness", "empty-note"] {
-        let Ok(entries) = std::fs::read_dir(root.join(dir)) else { continue };
-        for e in entries.flatten() {
-            if e.path().is_file() {
-                files.push(e.path());
-            }
-        }
-    }
-    if let Some(dir) = std::env::var_os("PATCHELF_ROBUSTNESS_DIR") {
+    let mut files = vec![root.join("empty-note")];
+    let mut dirs: Vec<PathBuf> =
+        ["no-rpath-prebuild", "invalid-elf", "endianness/ppc64", "endianness/ppc64le"].map(|d| root.join(d)).into();
+    dirs.extend(std::env::var_os("PATCHELF_ROBUSTNESS_DIR").map(PathBuf::from));
+    for dir in dirs {
         for e in std::fs::read_dir(dir).unwrap().flatten() {
             if e.path().is_file() {
                 files.push(e.path());
@@ -43,7 +38,6 @@ fn fixtures() -> Vec<PathBuf> {
         }
     }
     files.sort();
-    assert!(!files.is_empty(), "no fixtures found");
     files
 }
 

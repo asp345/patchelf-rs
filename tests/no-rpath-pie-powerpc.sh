@@ -3,10 +3,10 @@ set -x
 SCRATCH=scratch/no-rpath-pie-powerpc
 READELF=${READELF:-readelf}
 
-no_rpath_bin="${srcdir:?}/no-rpath-prebuild/no-rpath-pie-powerpc"
+no_rpath_bin="no-rpath-prebuild/no-rpath-pie-powerpc"
 
 if [ ! -f "$no_rpath_bin" ]; then
-  echo "no 'no-rpath' binary for '$ARCH' in '${srcdir:?}/no-rpath-prebuild'"
+  echo "missing test binary '$no_rpath_bin'"
   exit 1
 fi
 

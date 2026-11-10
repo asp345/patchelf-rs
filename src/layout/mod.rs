@@ -49,7 +49,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     let orig_phnum = img.orig_phdrs.len() as u64;
     // Unused (`PT_NULL`) slots are given up only if the table needs room.
     let unused = img.phdrs.iter().filter(|p| p.p_type == PT_NULL).count() as u64;
-    let mut give_up;
     let mut regions = collect_regions(&img);
 
     // ---- regions whose contents changed ----
@@ -79,7 +78,7 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     let mut pht_moves = false;
     let mut reuse: Option<usize> = None;
     let mut reuse_checked = false;
-    let final_phnum = loop {
+    let (final_phnum, give_up) = loop {
         let need_segment = pht_moves || !img.new_notes.is_empty() || regions.iter().any(|r| r.fate == Fate::Move);
         if need_segment && !reuse_checked {
             reuse_checked = true;
@@ -94,13 +93,13 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
             }
         }
         let wanted = img.phdrs.len() as u64 + img.new_notes.len() as u64 + u64::from(need_segment && reuse.is_none());
-        give_up = wanted.saturating_sub(orig_phnum).min(unused);
+        let give_up = wanted.saturating_sub(orig_phnum).min(unused);
         let n = wanted - give_up;
         if n <= orig_phnum || pht_moves {
-            break n;
+            break (n, give_up);
         }
         match evacuation(&img, &regions, n) {
-            Some(idx) if idx.iter().all(|&i| regions[i].fate == Fate::Move) => break n,
+            Some(idx) if idx.iter().all(|&i| regions[i].fate == Fate::Move) => break (n, give_up),
             Some(idx) => {
                 for i in idx {
                     debug!(
@@ -281,7 +280,6 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
         match reuse {
             Some(li) => img.phdrs[li] = load,
             None => {
-                drop_unused(&mut img.phdrs, &mut give_up);
                 let pos = img
                     .phdrs
                     .iter()
@@ -295,7 +293,7 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     }
     let mut shstrtab_extra: Vec<u8> = Vec::new();
     let shstrtab_size = img.shdrs.get(img.shstrndx).map_or(0, |s| s.size);
-    drop_unused(&mut img.phdrs, &mut give_up);
+    drop_unused(&mut img.phdrs, give_up);
     for i in 0..img.new_notes.len() {
         let (off, addr, size) = place_of(Item::Note(i)).unwrap();
         img.phdrs.push(Phdr {
@@ -479,12 +477,11 @@ pub fn emit(mut img: Image, cfg: &Config) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// Remove up to `count` `PT_NULL` entries, to make room for new ones.
-fn drop_unused(phdrs: &mut Vec<Phdr>, count: &mut u64) {
-    while *count > 0 {
+/// Remove the last `count` `PT_NULL` entries, to make room for new ones.
+fn drop_unused(phdrs: &mut Vec<Phdr>, count: u64) {
+    for _ in 0..count {
         let Some(i) = phdrs.iter().rposition(|p| p.p_type == PT_NULL) else { break };
         phdrs.remove(i);
-        *count -= 1;
     }
 }
 

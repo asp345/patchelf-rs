@@ -1,10 +1,9 @@
 #! /bin/sh -e
-# Regression: an rpath edit on a cached binary rewrites headers twice
-# (removeResolutionCache + rewriteSections). The st_shndx remap is keyed on
-# sectionsByOldIndex; without refreshing that map the second pass double-remaps
-# SECTION symbols. The corruption is silent at runtime, so compare the sorted
-# multiset of SECTION-symbol names against the unpatched binary (sorted because
-# patchelf may legitimately reorder .symtab/.dynsym).
+# Regression: an rpath edit on a cached binary drops the cache note together
+# with its section header and grows .dynstr in the same run. The section
+# indices stored in symbols (st_shndx) must still name the right sections
+# afterwards. A mistake there is silent at runtime, so compare the sorted
+# multiset of SECTION-symbol names against the unpatched binary.
 SCRATCH=scratch/$(basename "$0" .sh)
 READELF=${READELF:-readelf}
 PATCHELF=$(readlink -f "${PATCHELF:?}")
@@ -34,7 +33,7 @@ if ! ${READELF} -SW "${SCRATCH}/main" | grep -q "\.note\.nixos\.ldcache"; then
     exit 1
 fi
 
-# Grow .dynstr so rewriteSections() runs after removeResolutionCache().
+# A longer run path, so the cache note is removed and .dynstr grows.
 "${PATCHELF}" --set-rpath "$(pwd)/${SCRATCH}/libs:$(pwd)/${SCRATCH}/libs-padding-to-grow-dynstr-xxxxxxxxxxxxxxxxxxxx" "${SCRATCH}/main"
 
 section_syms "${SCRATCH}/main" > "${SCRATCH}/actual"

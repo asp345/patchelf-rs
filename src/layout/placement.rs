@@ -12,10 +12,10 @@ use crate::image::Image;
 
 /// Executables get their new segment where pre-5.18 kernels expect the
 /// program headers, unless that would need more padding than this.
-pub(super) const COMPAT_PADDING_LIMIT: u64 = 256 * 1024;
+const COMPAT_PADDING_LIMIT: u64 = 256 * 1024;
 
 /// Alignments above this are treated as bogus when aligning the new segment.
-pub(super) const MAX_SEGMENT_ALIGN: u64 = 16 * 1024 * 1024;
+const MAX_SEGMENT_ALIGN: u64 = 16 * 1024 * 1024;
 
 /// Regions to move so the program header table can grow to `n` entries in
 /// place, or `None` if something that can't move is in the way.
