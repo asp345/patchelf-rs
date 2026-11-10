@@ -1,10 +1,10 @@
 use std::process::ExitCode;
 
-use patchelf::cli::{self, Command};
+use patchelf_rs::cli::{self, Command};
 
 fn main() -> ExitCode {
     if std::env::var_os("PATCHELF_DEBUG").is_some() {
-        patchelf::log::set_enabled(true);
+        patchelf_rs::log::set_enabled(true);
     }
     let result = cli::parse(std::env::args_os().skip(1)).and_then(|cmd| match cmd {
         Command::Help { failed } => {
@@ -17,9 +17,9 @@ fn main() -> ExitCode {
         }
         Command::Run(opts) => {
             if opts.debug {
-                patchelf::log::set_enabled(true);
+                patchelf_rs::log::set_enabled(true);
             }
-            patchelf::run(&opts).map(|()| ExitCode::SUCCESS)
+            patchelf_rs::run(&opts).map(|()| ExitCode::SUCCESS)
         }
     });
     result.unwrap_or_else(|e| {

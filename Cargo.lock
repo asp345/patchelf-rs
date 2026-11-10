@@ -3,5 +3,5 @@
 version = 3
 
 [[package]]
-name = "patchelf"
+name = "patchelf-rs"
 version = "0.20.0"

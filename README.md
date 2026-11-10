@@ -132,8 +132,8 @@ with another seed, or on more files.
 ### Via Nix
 
 1. `nix build` produces `./result/bin/patchelf` and runs the test suite.
-   `nix build .#patchelf-musl` and `.#patchelf-static` build musl and static
-   binaries, and `.#patchelf-win64` cross-compiles for Windows.
+   `nix build .#patchelf-rs-musl` and `.#patchelf-rs-static` build musl and static
+   binaries, and `.#patchelf-rs-win64` cross-compiles for Windows.
 
 2. `nix develop` opens a shell with the Rust toolchain and the test
    dependencies.
