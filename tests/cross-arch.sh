@@ -30,7 +30,8 @@ fail() {
 }
 
 for spec in "aarch64-linux-gnu aarch64" "i686-linux-gnu i386" "arm-linux-gnueabihf arm" \
-            "powerpc-linux-gnu ppc" "s390x-linux-gnu s390x" "mips64el-linux-gnuabi64 mips64el"; do
+            "powerpc-linux-gnu ppc" "powerpc64le-linux-gnu ppc64le" "riscv64-linux-gnu riscv64" \
+            "s390x-linux-gnu s390x" "sparc64-linux-gnu sparc64" "mips64el-linux-gnuabi64 mips64el"; do
     # shellcheck disable=SC2086 # split "triple qemu-arch"
     set -- $spec
     triple=$1

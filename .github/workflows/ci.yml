@@ -30,8 +30,10 @@ jobs:
           gcc-i686-linux-gnu libc6-dev-i386-cross \
           gcc-arm-linux-gnueabihf libc6-dev-armhf-cross \
           gcc-powerpc-linux-gnu libc6-dev-powerpc-cross \
+          gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross \
+          gcc-riscv64-linux-gnu libc6-dev-riscv64-cross \
           gcc-s390x-linux-gnu libc6-dev-s390x-cross \
-          gcc-mips64el-linux-gnuabi64 libc6-dev-mips64el-cross
+          gcc-sparc64-linux-gnu libc6-dev-sparc64-cross
     - run: |
         rustc --version
         cargo --version

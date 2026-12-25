@@ -87,7 +87,7 @@
 
           # Tests whether the package cross-compiles.
           patchelf-rs-musl-cross = patchelfFor pkgs.pkgsCross.musl64;
-          patchelf-rs-win64 = patchelfFor pkgs.pkgsCross.mingwW64;
+          patchelf-rs-win64 = patchelfFor pkgs.pkgsCross.mingw-msvcrt-x86_64;
         }
         // lib.optionalAttrs (system != "i686-linux") {
           patchelf-rs-musl = patchelfFor pkgs.pkgsMusl;
