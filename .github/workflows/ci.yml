@@ -1,5 +1,9 @@
 name: "CI"
 on:
+  pull_request:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 jobs:
   shellcheck:
@@ -11,9 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v7
-    - uses: cachix/install-nix-action@v31
+    - uses: cachix/install-nix-action@v32
     - uses: Mic92/hestia@v3
-    - run: nix-build -A hydraJobs.release
+    - run: nix build -L .#patchelf-rs .#patchelf-rs-tarball .#packages.i686-linux.patchelf-rs
   ubuntu:
     runs-on: ubuntu-latest
     steps:

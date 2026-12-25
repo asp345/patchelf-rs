@@ -17,7 +17,6 @@
       forAllSystems = lib.genAttrs supportedSystems;
 
       version = (lib.importTOML ./Cargo.toml).package.version;
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
 
       src = lib.fileset.toSource {
         root = ./.;
@@ -25,6 +24,7 @@
           ./COPYING
           ./Cargo.lock
           ./Cargo.toml
+          ./ChangeLog.md
           ./README.md
           ./completions
           ./patchelf.1
@@ -38,43 +38,13 @@
     in
 
     {
-      overlays.default = final: prev: {
-        patchelf-new-musl = patchelfFor final.pkgsMusl;
-        patchelf-new = patchelfFor final;
-      };
-
-      hydraJobs = {
-        tarball = pkgs.runCommand "patchelf-rs-tarball-${version}" { } ''
-          mkdir -p $out/tarballs $out/nix-support
-          cp -r ${src} patchelf-rs-${version}
-          chmod -R u+w patchelf-rs-${version}
-          tar -czf $out/tarballs/patchelf-rs-${version}.tar.gz patchelf-rs-${version}
-          tar -cjf $out/tarballs/patchelf-rs-${version}.tar.bz2 patchelf-rs-${version}
-          cp ${./README.md} $out/README.md
-          for f in $out/tarballs/*; do echo "file source-dist $f" >> $out/nix-support/hydra-build-products; done
-          echo "doc readme $out/README.md" >> $out/nix-support/hydra-build-products
-        '';
-
-        build = forAllSystems (system: self.packages.${system}.patchelf-rs);
-
-        # To get the mingw compiler from the hydra cache
-        inherit (self.packages.x86_64-linux) patchelf-rs-win64;
-
-        release = pkgs.releaseTools.aggregate {
-          name = "patchelf-rs-${version}";
-          constituents = [
-            self.hydraJobs.tarball
-            self.hydraJobs.build.x86_64-linux
-            self.hydraJobs.build.i686-linux
-            # FIXME: add aarch64 emulation to our github action...
-            #self.hydraJobs.build.aarch64-linux
-          ];
-          meta.description = "Release-critical builds";
-        };
+      overlays.default = final: _prev: {
+        patchelf-rs = patchelfFor final;
+        patchelf-rs-musl = patchelfFor final.pkgsMusl;
       };
 
       checks = forAllSystems (system: {
-        build = self.hydraJobs.build.${system};
+        build = self.packages.${system}.patchelf-rs;
       });
 
       devShells = forAllSystems (
@@ -103,6 +73,14 @@
         {
           patchelf-rs = patchelfFor pkgs;
           default = self.packages.${system}.patchelf-rs;
+
+          patchelf-rs-tarball = pkgs.runCommand "patchelf-rs-tarball-${version}" { } ''
+            mkdir -p $out/tarballs
+            cp -r ${src} patchelf-rs-${version}
+            chmod -R u+w patchelf-rs-${version}
+            tar -czf $out/tarballs/patchelf-rs-${version}.tar.gz patchelf-rs-${version}
+            tar -cjf $out/tarballs/patchelf-rs-${version}.tar.bz2 patchelf-rs-${version}
+          '';
 
           # Statically linked, for use outside Nix.
           patchelf-rs-static = patchelfFor pkgs.pkgsStatic;
