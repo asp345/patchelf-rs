@@ -1,8 +1,8 @@
 # Release History
 
-## 0.20.0 (unreleased)
+## 0.1.0 (unreleased)
 
-patchelf-rs is an unofficial fork of patchelf, rewritten in Rust. The releases from 0.19.3 down are those of upstream patchelf. The program is still called `patchelf`, has the same options and is meant as a drop-in replacement, but it is a new implementation rather than a port, and the C++ sources and the Autotools, CMake and Meson builds are gone. Build with `cargo build --release`; run the tests with `cargo test` and `make -C tests check`.
+patchelf-rs is an unofficial fork of patchelf, rewritten in Rust, starting its own version sequence at 0.1.0 after upstream 0.19.3. The releases from 0.19.3 down are those of upstream patchelf. The program is still called `patchelf`, has the same options and is meant as a drop-in replacement, but it is a new implementation rather than a port, and the C++ sources and the Autotools, CMake and Meson builds are gone. Build with `cargo build --release`; run the tests with `cargo test` and `make -C tests check`.
 
 ### How files are rewritten
 
@@ -39,7 +39,8 @@ patchelf-rs is an unofficial fork of patchelf, rewritten in Rust. The releases f
   `objcopy --only-keep-debug` files: the former reports that the interpreter
   is not in the file instead of printing garbage, the latter print nothing.
 * `--page-size` must be a power of two, unknown `--options` are errors rather
-  than file names, and `--no-sort` is accepted but has no effect.
+  than file names, `--` ends option parsing, and `--no-sort` is accepted but
+  has no effect.
 * Error messages are reworded and name the file they refer to.
 * Files are still edited in place, keeping links and ownership; a running
   executable is replaced through a rename.
@@ -51,8 +52,8 @@ patchelf-rs is an unofficial fork of patchelf, rewritten in Rust. The releases f
   and keeps the System V hash table chains intact. On MIPS, where symbol
   order is tied to the GOT, it rebuilds `.hash` and `.MIPS.xhash` without
   reordering symbols (it used to reorder them, breaking the GOT).
-* `--remove-needed` also removes the version requirements of the removed library, and the symbols that used them become unversioned. The loader used to abort on the leftover requirements with ``Assertion `needed != NULL' failed`` (#214, #115).
-* `--clear-symbol-version` also removes a required version that no symbol uses any more, so the loader no longer asks the library for it (#284, #252).
+* `--remove-needed` also removes the version requirements of the removed library, and the symbols that used them become unversioned. The loader used to abort on the leftover requirements with ``Assertion `needed != NULL' failed`` (NixOS/patchelf#214, NixOS/patchelf#115).
+* `--clear-symbol-version` also removes a required version that no symbol uses any more, so the loader no longer asks the library for it (NixOS/patchelf#284, NixOS/patchelf#252).
 * Unused `PT_NULL` program headers are reused when the table needs room.
 * Malformed files can no longer make patchelf crash or allocate huge amounts
   of memory.

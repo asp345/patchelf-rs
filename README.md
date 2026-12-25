@@ -54,7 +54,7 @@ libraries.  In particular, it can do the following:
   $ patchelf --add-needed libfoo.so.1 my-program
   ```
 
-  This option can be give multiple times.
+  This option can be given multiple times.
 
 * Replace a declared dependency on a dynamic library with another one
   (`DT_NEEDED`):
@@ -63,7 +63,7 @@ libraries.  In particular, it can do the following:
   $ patchelf --replace-needed liboriginal.so.1 libreplacement.so.1 my-program
   ```
 
-  This option can be give multiple times.
+  This option can be given multiple times.
 
 * Change `SONAME` of a dynamic library:
 
@@ -140,8 +140,9 @@ with another seed, or on more files.
 2. `nix develop` opens a shell with the Rust toolchain and the test
    dependencies.
 
-## Author
+## Authors
 
+Copyright 2026 Chanyeong Lim <asp345@posteo.net> (patchelf-rs Rust rewrite).
 Copyright 2004-2019 Eelco Dolstra <edolstra@gmail.com>.
 
 ## License

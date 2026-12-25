@@ -1,7 +1,7 @@
 .\" Process this file with
 .\" groff -man -Tascii patchelf.1
 .\"
-.TH PATCHELF 1 "NOVEMBER 2026" PATCHELF "User Manuals"
+.TH PATCHELF 1 "DECEMBER 2026" PATCHELF "User Manuals"
 .SH NAME
 patchelf - Modify ELF files
 
@@ -18,10 +18,16 @@ patchelf - Modify ELF files
 PatchELF is a simple utility for modifying existing ELF executables
 and libraries.  It can change the dynamic loader ("ELF interpreter")
 of executables and change the RPATH of executables and libraries.
+This build comes from patchelf-rs, an unofficial fork of PatchELF
+rewritten in Rust.
 
 .SH OPTIONS
 
-The single option given operates on each FILE, editing in place.
+The options given operate on each FILE, editing in place.  Use
+.B --
+to stop option parsing so that file names beginning with
+.B --
+are treated as paths.
 
 Any option taking a string argument can also take a file by prefixing the
 argument with the @ symbol. See EXAMPLES
@@ -135,6 +141,10 @@ Clears the executable flag of the GNU_STACK program header, or adds a new header
 .IP "--set-execstack"
 Sets the executable flag of the GNU_STACK program header, or adds a new header.
 
+.IP "--clear-symbol-version SYMBOL"
+Clears the version of the dynamic symbol SYMBOL and removes any required
+version that no symbol uses any more.
+
 .IP "--rename-dynamic-symbols NAME_MAP_FILE"
 Renames dynamic symbols. The name map file should contain lines
 with the old and the new name separated by spaces like this:
@@ -159,6 +169,9 @@ Set the output file name.  If not specified, the input will be modified in place
 .IP --debug
 Prints details of the changes made to the input file.
 
+.IP "-h, --help"
+Shows a summary of command-line options.
+
 .IP --version
 Shows the version of patchelf.
 
@@ -179,7 +192,9 @@ patchelf --set-rpath '$ORIGIN/../lib64' a.out
 .RE
 
 
-.SH AUTHOR
+.SH AUTHORS
+Chanyeong Lim <asp345@posteo.net> (patchelf-rs)
+.br
 Eelco Dolstra <e.dolstra@tudelft.nl>
 
 .SH "SEE ALSO"
