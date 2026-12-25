@@ -29,12 +29,12 @@ impl From<std::io::Error> for Error {
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
-#[macro_export]
 macro_rules! bail {
-    ($($arg:tt)*) => { return Err($crate::error::Error::new(format!($($arg)*))) };
+    ($($arg:tt)*) => { return Err(crate::error::Error::new(format!($($arg)*))) };
 }
 
-#[macro_export]
 macro_rules! ensure {
-    ($cond:expr, $($arg:tt)*) => { if !$cond { $crate::bail!($($arg)*) } };
+    ($cond:expr, $($arg:tt)*) => { if !$cond { crate::bail!($($arg)*) } };
 }
+
+pub(crate) use {bail, ensure};

@@ -19,16 +19,18 @@ _patchelf_needed_libraries() {
         --rename-dynamic-symbols 1
         --output                 1
     )
-    local i word file deps=()
+    local i word file deps=() end_opts=0
     # $line stops at the cursor, so pick the input files out of all the words.
     for (( i = 2; i <= $#words; i++ )) {
         word=${(Q)words[i]}
-        if (( ${+nargs[$word]} )) {
+        if (( ! end_opts )) && [[ $word == -- ]]; then
+            end_opts=1
+        elif (( ! end_opts && ${+nargs[$word]} )); then
             (( i += nargs[$word] ))
-        } else {
+        else
             file=${~word}
             [[ -f $file ]] && deps+=(${(f)"$(patchelf --print-needed $file 2>/dev/null)"})
-        }
+        fi
     }
     if (( $#deps )) {
         compadd "$@" -a deps
@@ -77,4 +79,4 @@ local options=(
 local files='*: :_files'
 (( $words[(I)--output] )) && files=': :_files'
 
-_arguments -s $options $files
+_arguments -s -S $options $files

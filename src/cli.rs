@@ -91,8 +91,9 @@ syntax: patchelf
   [--no-clobber-old-sections]\t\tDo not clobber old section values - only use when the binary expects to find section info at the old location.
   [--output FILE]
   [--debug]
+  [--help | -h]
   [--version]
-  FILENAME...
+  [--] FILENAME...
 ";
 
 fn resolve(arg: OsString) -> Result<Vec<u8>> {
@@ -207,6 +208,10 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
             b"--no-clobber-old-sections" => o.clobber_old_sections = false,
             b"--help" | b"-h" => return Ok(Command::Help { failed: false }),
             b"--version" => return Ok(Command::Version),
+            b"--" => {
+                o.files.extend(args.map(PathBuf::from));
+                break;
+            }
             a if a.starts_with(b"--") => bail!("unknown option '{}'", arg.to_string_lossy()),
             _ => o.files.push(PathBuf::from(arg)),
         }

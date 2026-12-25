@@ -1,13 +1,24 @@
+//! Unofficial fork of PatchELF, rewritten in Rust.
+//!
+//! This crate exists primarily to build the `patchelf` binary; the library
+//! interface is internal and unstable.
+
 pub mod cli;
+#[doc(hidden)]
 pub mod elf;
 pub mod error;
-pub mod image;
-pub mod io;
-pub mod layout;
+mod image;
+mod io;
+mod layout;
+#[doc(hidden)]
 pub mod log;
-pub mod os;
-pub mod passes;
+mod os;
+mod passes;
+#[doc(hidden)]
 pub mod validate;
+
+pub(crate) use error::{bail, ensure};
+pub(crate) use log::debug;
 
 use std::path::Path;
 

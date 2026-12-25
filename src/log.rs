@@ -10,10 +10,11 @@ pub fn enabled() -> bool {
     ENABLED.load(Ordering::Relaxed)
 }
 
-#[macro_export]
 macro_rules! debug {
-    ($($arg:tt)*) => { if $crate::log::enabled() { eprintln!($($arg)*); } };
+    ($($arg:tt)*) => { if crate::log::enabled() { eprintln!($($arg)*); } };
 }
+
+pub(crate) use debug;
 
 /// ELF strings are not guaranteed to be UTF-8.
 pub fn show(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
