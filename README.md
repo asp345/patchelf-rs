@@ -142,7 +142,7 @@ with another seed, or on more files.
 
 ## Authors
 
-Copyright 2026 Chanyeong Lim <asp345@posteo.net> (patchelf-rs Rust rewrite).
+Copyright 2026 Chanyeong Lim <asp345@posteo.net>.
 Copyright 2004-2019 Eelco Dolstra <edolstra@gmail.com>.
 
 ## License
