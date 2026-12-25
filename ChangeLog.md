@@ -1,6 +1,6 @@
 # Release History
 
-## 0.1.0 (unreleased)
+## 0.1.0 (December 25, 2026)
 
 patchelf-rs is an unofficial fork of patchelf, rewritten in Rust, starting its own version sequence at 0.1.0 after upstream 0.19.3. The releases from 0.19.3 down are those of upstream patchelf. The program is still called `patchelf`, has the same options and is meant as a drop-in replacement, but it is a new implementation rather than a port, and the C++ sources and the Autotools, CMake and Meson builds are gone. Build with `cargo build --release`; run the tests with `cargo test` and `make -C tests check`.
 
