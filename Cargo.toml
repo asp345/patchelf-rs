@@ -7,26 +7,7 @@ description = "Unofficial fork of patchelf, rewritten in Rust. Modifies the dyna
 license = "GPL-3.0-or-later"
 repository = "https://github.com/asp345/patchelf-rs"
 readme = "README.md"
-keywords = ["elf", "patchelf", "rpath", "linux", "binary"]
-categories = ["command-line-utilities", "development-tools"]
-exclude = [
-    ".editorconfig",
-    ".git-blame-ignore-revs",
-    ".github/",
-    "flake.lock",
-    "flake.nix",
-    "package.nix",
-    "rustfmt.toml",
-    "tests/*.c",
-    "tests/*.ld",
-    "tests/*.s",
-    "tests/*.sh",
-    "tests/Makefile",
-    "tests/endianness/Makefile",
-    "tests/overlapping-segments-after-rounding",
-    "tests/run-tests",
-    "tests/short-first-segment.gz",
-]
+publish = false
 
 [[bin]]
 name = "patchelf"
